@@ -503,11 +503,20 @@
 </div></div>
 
 <script src="/shared/gamecenter.js"></script>
+<script src="/shared/crisp.js"></script>
 <script>
 "use strict";
 /* ============================================================
    GENESIS — Solar System Creator
    ============================================================ */
+
+/* ---------- sharp canvases ----------
+   Every canvas keeps drawing in its attribute-size coordinates (1000x520 etc.);
+   Crisp.fitFixed backs it with device pixels so it is sharp on retina/iPad.
+   Read sizes with Crisp.size(cv), not cv.width, which is now in device pixels.
+   Sphere bitmaps are rendered at SPH_K x their drawn radius for the same reason. */
+const SPH_K=Crisp.ratio();
+document.querySelectorAll('canvas').forEach(cv=>Crisp.fitFixed(cv,{pin:false}));
 
 /* ---------- number / format ---------- */
 const SUF=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc'];
@@ -760,10 +769,10 @@ function renderSphere(data, R, opts){
 
 /* draw a sphere (with optional glow) directly onto a 2D ctx centered at cx,cy */
 function drawSphereOnto(ctx, cx, cy, R, opts){
-  R=Math.round(R);
-  const buf=document.createElement('canvas'); buf.width=2*R; buf.height=2*R;
-  const bctx=buf.getContext('2d'); const img=bctx.createImageData(2*R,2*R);
-  renderSphere(img.data, R, opts); bctx.putImageData(img,0,0);
+  R=Math.round(R); const RK=Math.round(R*SPH_K);   // bitmap in device pixels
+  const buf=document.createElement('canvas'); buf.width=2*RK; buf.height=2*RK;
+  const bctx=buf.getContext('2d'); const img=bctx.createImageData(2*RK,2*RK);
+  renderSphere(img.data, RK, opts); bctx.putImageData(img,0,0);
   if(opts.isStar){
     const g=ctx.createRadialGradient(cx,cy,R*0.7,cx,cy,R*2.2);
     const sc=starRGB((opts.temp??60)/100, opts.tint);
@@ -777,7 +786,7 @@ function drawSphereOnto(ctx, cx, cy, R, opts){
     g.addColorStop(0,`rgba(120,180,255,${0.05+aw*0.4})`); g.addColorStop(1,'rgba(80,140,220,0)');
     ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R*1.3,0,Math.PI*2); ctx.fill();
   }
-  ctx.drawImage(buf,cx-R,cy-R);
+  ctx.drawImage(buf,cx-R,cy-R,2*R,2*R);
 }
 
 /* ---------- cached sphere bitmaps ----------
@@ -801,7 +810,7 @@ function sphereBitmap(R, opts){
 }
 /* like drawSphereOnto but uses the cache and scales the bitmap to destR (for orbit depth) */
 function drawCachedSphere(ctx, cx, cy, destR, opts){
-  const baseR=Math.max(7, Math.round(destR*1.12));   // render a touch larger; downscale stays crisp
+  const baseR=Math.max(7, Math.round(destR*1.12*SPH_K));   // device pixels, a touch larger; downscale stays crisp
   const bmp=sphereBitmap(baseR, opts);
   if(opts.isStar){
     const g=ctx.createRadialGradient(cx,cy,destR*0.7,cx,cy,destR*2.2);
@@ -983,7 +992,8 @@ function renderHome(){ updateDustUI(); renderMissions();
     a.onclick=openNewSystem; wrap.appendChild(a); }
 }
 function paintSystemThumb(cv,s){
-  const ctx=cv.getContext('2d'); const W=cv.width,H=cv.height;
+  Crisp.fitFixed(cv,{pin:false});
+  const ctx=cv.getContext('2d'); const {w:W,h:H}=Crisp.size(cv);
   ctx.clearRect(0,0,W,H); paintStars(ctx,W,H);
   const cx=W*0.32, cy=H*0.5;
   s.planets.slice(0,5).forEach((p,i)=>{ const rad=70+i*46; const ang=i*1.7+1;
@@ -1038,7 +1048,7 @@ function renderPlanetStrip(){
 
 let exSpin=0;
 function startExhibit(){ stopExhibit(); let last=performance.now();
-  const cv=$('exCanvas'), ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
+  const cv=$('exCanvas'), ctx=cv.getContext('2d'), {w:W,h:H}=Crisp.size(cv);
   function loop(){ const now=performance.now(); let dt=(now-last)/1000; last=now; if(dt>0.1)dt=0.1; exSpin+=dt;
     ctx.clearRect(0,0,W,H); paintStars(ctx,W,H); updateShootingStars(dt,W,H); drawShootingStars(ctx);
     const cx=W/2, cy=H/2+10;
@@ -1067,8 +1077,8 @@ function stopExhibit(){ if(exhibitRAF){cancelAnimationFrame(exhibitRAF);exhibitR
 /* click a planet in exhibition to edit it */
 $('exCanvas').addEventListener('pointerdown',e=>{
   const cv=$('exCanvas'); const rect=cv.getBoundingClientRect();
-  const sx=(e.clientX-rect.left)*(cv.width/rect.width), sy=(e.clientY-rect.top)*(cv.height/rect.height);
-  const cx=cv.width/2, cy=cv.height/2+10;
+  const {w:LW,h:LH}=Crisp.size(cv), sx=(e.clientX-rect.left)*(LW/rect.width), sy=(e.clientY-rect.top)*(LH/rect.height);
+  const cx=LW/2, cy=LH/2+10;
   for(let i=0;i<SYS.planets.length;i++){ const rad=orbitRadius(i); const ang=exSpin*(0.25+0.12/(i+1))+i*1.3;
     const px=cx+Math.cos(ang)*rad, py=cy+Math.sin(ang)*rad*0.42;
     if(Math.hypot(sx-px,sy-py) < SYS.planets[i].size*0.7+10){ openEditPlanet(i); return; } }
@@ -1088,7 +1098,7 @@ function galaxyPositions(n,W,H){ const pos=[]; if(!n) return pos;
   for(let i=0;i<n;i++){ const r=Math.floor(i/cols), c=i%cols;
     pos.push({x:x0+gapX*c, y:y0+gapY*r, cell}); }
   return pos; }
-function startGalaxy(){ stopGalaxy(); const cv=$('galaxyCanvas'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+function startGalaxy(){ stopGalaxy(); const cv=$('galaxyCanvas'),ctx=cv.getContext('2d'),{w:W,h:H}=Crisp.size(cv);
   const sysArr=CUR.systems||[];
   $('galaxyHint').textContent = sysArr.length? 'Click a system to enter it.' : 'No systems yet — create one from Home.';
   let last=performance.now();
@@ -1117,7 +1127,7 @@ function startGalaxy(){ stopGalaxy(); const cv=$('galaxyCanvas'),ctx=cv.getConte
 function stopGalaxy(){ if(galaxyRAF){cancelAnimationFrame(galaxyRAF);galaxyRAF=null;} }
 $('galaxyCanvas').addEventListener('pointerdown',e=>{
   const cv=$('galaxyCanvas'); const rect=cv.getBoundingClientRect();
-  const sx=(e.clientX-rect.left)*(cv.width/rect.width), sy=(e.clientY-rect.top)*(cv.height/rect.height);
+  const {w:LW,h:LH}=Crisp.size(cv), sx=(e.clientX-rect.left)*(LW/rect.width), sy=(e.clientY-rect.top)*(LH/rect.height);
   const sysArr=CUR.systems||[];
   for(let i=0;i<gxLayout.length;i++){ const pos=gxLayout[i];
     if(Math.hypot(sx-pos.x,sy-pos.y) < pos.cell*0.46){ SYS=sysArr[i]; openSystem(); return; } }
@@ -1129,7 +1139,7 @@ $('galaxyBack').onclick=()=>show('home');
    LINEUP VIEW  (star at left, planets in terraform order)
    ============================================================ */
 let lineupRAF=null, luSpin=0, luLayout=[];
-function startLineup(){ stopLineup(); const cv=$('lineupCanvas'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+function startLineup(){ stopLineup(); const cv=$('lineupCanvas'),ctx=cv.getContext('2d'),{w:W,h:H}=Crisp.size(cv);
   $('lineupTitle').textContent=SYS.star.name+' — Lineup';
   let last=performance.now();
   function loop(){ const now=performance.now(); let dt=(now-last)/1000; last=now; if(dt>0.1)dt=0.1; luSpin+=dt;
@@ -1157,7 +1167,7 @@ function startLineup(){ stopLineup(); const cv=$('lineupCanvas'),ctx=cv.getConte
 }
 function stopLineup(){ if(lineupRAF){cancelAnimationFrame(lineupRAF);lineupRAF=null;} }
 $('lineupCanvas').addEventListener('pointerdown',e=>{ const cv=$('lineupCanvas'); const rect=cv.getBoundingClientRect();
-  const sx=(e.clientX-rect.left)*(cv.width/rect.width), sy=(e.clientY-rect.top)*(cv.height/rect.height);
+  const {w:LW,h:LH}=Crisp.size(cv), sx=(e.clientX-rect.left)*(LW/rect.width), sy=(e.clientY-rect.top)*(LH/rect.height);
   for(const it of luLayout){ if(Math.hypot(sx-it.x,sy-it.y)<it.r+14){ openEditPlanet(it.i); return; } } });
 $('lineupBtn').onclick=()=>show('lineup');
 $('lineupBack').onclick=()=>show('system');
@@ -1338,21 +1348,26 @@ function setGoalUI(id,cur,goal){ const el=$('g_'+id); if(!el)return;
   el.textContent=met?('✓ '+goal):('goal '+goal); el.classList.toggle('met',met); }
 
 /* terraform planet render loop */
-const pcv=$('planet'), pctx2=pcv.getContext('2d'), PSIZE=pcv.width, PR=Math.floor(PSIZE*0.40), PCX=PSIZE/2, PCY=PSIZE/2;
-const pStars=document.createElement('canvas'); pStars.width=PSIZE; pStars.height=PSIZE;
+const pcv=$('planet'), pctx2=pcv.getContext('2d'), PSIZE=Crisp.size(pcv).w, PR=Math.floor(PSIZE*0.40), PCX=PSIZE/2, PCY=PSIZE/2;
+/* The terraform planet is re-shaded per pixel every frame, so its bitmap stays at
+   1x (2x would be 4x the work and dropped this screen to ~23 fps in testing). The
+   limb is clipped with a vector circle instead, so the edge is still retina-sharp. */
+const PRK=PR;
+const pStars=document.createElement('canvas'); pStars.width=PSIZE; pStars.height=PSIZE; Crisp.fitFixed(pStars,{pin:false});
 paintStars(pStars.getContext('2d'),PSIZE,PSIZE,[{x:PCX,y:PCY,r:PR+8}]);
-const pBuf=document.createElement('canvas'); pBuf.width=2*PR; pBuf.height=2*PR;
-const pBctx=pBuf.getContext('2d'); const pImg=pBctx.createImageData(2*PR,2*PR);
+const pBuf=document.createElement('canvas'); pBuf.width=2*PRK; pBuf.height=2*PRK;
+const pBctx=pBuf.getContext('2d'); const pImg=pBctx.createImageData(2*PRK,2*PRK);
 let pSpin=0;
 function drawTerraPlanet(dt){ pSpin+=dt*0.06;
-  renderSphere(pImg.data,PR,{spin:pSpin,stats:WORK.stats}); pBctx.putImageData(pImg,0,0);
-  pctx2.clearRect(0,0,PSIZE,PSIZE); pctx2.drawImage(pStars,0,0);
+  renderSphere(pImg.data,PRK,{spin:pSpin,stats:WORK.stats}); pBctx.putImageData(pImg,0,0);
+  pctx2.clearRect(0,0,PSIZE,PSIZE); pctx2.drawImage(pStars,0,0,PSIZE,PSIZE);
   const aw=WORK.stats.atmo/100,bw=WORK.stats.bio/100;
   const haloR=PR*1.32; const g=pctx2.createRadialGradient(PCX,PCY,PR*0.92,PCX,PCY,haloR);
   const a=0.05+aw*0.42, hr=Math.round(mix(90,120,bw)),hg=Math.round(mix(150,200,1));
   g.addColorStop(0,`rgba(${hr},${hg},255,${a})`); g.addColorStop(0.5,`rgba(${hr},${hg},255,${a*0.4})`); g.addColorStop(1,'rgba(80,140,220,0)');
   pctx2.fillStyle=g; pctx2.beginPath(); pctx2.arc(PCX,PCY,haloR,0,Math.PI*2); pctx2.fill();
-  pctx2.drawImage(pBuf,PCX-PR,PCY-PR);
+  pctx2.save(); pctx2.beginPath(); pctx2.arc(PCX,PCY,PR-0.5,0,Math.PI*2); pctx2.clip();
+  pctx2.drawImage(pBuf,PCX-PR,PCY-PR,2*PR,2*PR); pctx2.restore();
 }
 function startTerra(){ stopTerra(); buildShop();
   clearEvent(); $('eventLayer').innerHTML=''; eventCooldown=14+Math.random()*10;

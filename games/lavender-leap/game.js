@@ -3,7 +3,13 @@
 // is window.GameCenter (the shared SDK), and the server stays the source of truth.
 (() => {
 const canvas = document.querySelector("#game");
+// Back the 800x520 play area with device pixels so it's sharp on iPad/retina; all
+// drawing stays in those 800x520 units (world.width/height), never canvas.width.
+Crisp.fitFixed(canvas, { pin: false });
 const ctx = canvas.getContext("2d");
+// Fixed 60 Hz game clock (was a 40 fps cap): physics steps the same on 60 Hz and
+// 120 Hz screens, and frames with no new step aren't redrawn.
+const clock = Crisp.fixedStep(60);
 const timerEl = document.querySelector("#timer");
 const moodEl = document.querySelector("#mood");
 const startBtn = document.querySelector("#start");
@@ -89,8 +95,8 @@ let userCoins = 0;
 let toastTimer = 0;
 
 const world = {
-  width: canvas.width,
-  height: canvas.height,
+  width: Crisp.size(canvas).w,
+  height: Crisp.size(canvas).h,
   levelWidth: 4200,
   level: 0,
   levelStartScore: 0,
@@ -103,7 +109,6 @@ const world = {
   shake: 0,
   keys: new Set(),
   loopId: 0,
-  frameMs: 1000 / 40,
   mode: "freeplay",
   levelsPassed: 0,
   hardBest: 1,   // highest level reached this Hard Mode session (for the hard board)
@@ -379,7 +384,7 @@ function startLevel(index, restarting = false) {
   world.meters = 0;
   world.running = true;
   world.won = false;
-  world.last = performance.now();
+  clock.reset();
   world.cameraX = 0;
   world.shake = 0;
 
@@ -660,7 +665,7 @@ function update(dt, now) {
 }
 
 function drawSky() {
-  ctx.drawImage(backgrounds[world.level], 0, 0);
+  ctx.drawImage(backgrounds[world.level], 0, 0, world.width, world.height);
 }
 
 function makeBackground(index) {
@@ -668,6 +673,7 @@ function makeBackground(index) {
   const bg = document.createElement("canvas");
   bg.width = world.width;
   bg.height = world.height;
+  Crisp.fitFixed(bg, { pin: false });
   const b = bg.getContext("2d");
   const gradient = b.createLinearGradient(0, 0, 0, world.height);
   gradient.addColorStop(0, level.bg[0]);
@@ -840,8 +846,7 @@ const AVATARS = [
       g.addColorStop(0, "#3b2d63"); g.addColorStop(1, "#241a40");
       c.fillStyle = g; pathRoundRect(c, -17, -22, 34, 44, 13); c.fill();
       c.fillStyle = "#8b5cf6"; c.fillRect(-17, -13, 34, 7);
-      c.save(); c.shadowColor = "#5ef2ff"; c.shadowBlur = 12;
-      c.fillStyle = "#5ef2ff"; pathRoundRect(c, -4, -3, 16, 5, 2.5); c.fill(); c.restore();
+      c.fillStyle = "#5ef2ff"; pathRoundRect(c, -4, -3, 16, 5, 2.5); Crisp.glowFill(c, "#5ef2ff", 12); c.fill();
       c.fillStyle = "#5b21b6"; c.fillRect(-13, 16, 26, 6);
     },
   },
@@ -850,15 +855,13 @@ const AVATARS = [
     draw(c) {
       c.strokeStyle = "#7c3aed"; c.lineWidth = 2;
       c.beginPath(); c.moveTo(0, -22); c.lineTo(0, -30); c.stroke();
-      c.save(); c.shadowColor = "#48d6a3"; c.shadowBlur = 10;
-      c.fillStyle = "#48d6a3"; c.beginPath(); c.arc(0, -32, 3.5, 0, 7); c.fill(); c.restore();
+      c.fillStyle = "#48d6a3"; c.beginPath(); c.arc(0, -32, 3.5, 0, 7); Crisp.glowFill(c, "#48d6a3", 10); c.fill();
       const g = c.createLinearGradient(-17, 0, 17, 0);
       g.addColorStop(0, "#b9a7e6"); g.addColorStop(.5, "#efe9ff"); g.addColorStop(1, "#9f88d6");
       c.fillStyle = g; pathRoundRect(c, -17, -22, 34, 44, 11); c.fill();
       c.strokeStyle = "#7c3aed"; c.lineWidth = 2; pathRoundRect(c, -17, -22, 34, 44, 11); c.stroke();
       c.fillStyle = "#241a40"; pathRoundRect(c, -12, -14, 24, 12, 4); c.fill();
-      c.save(); c.shadowColor = "#5ef2ff"; c.shadowBlur = 8;
-      c.fillStyle = "#5ef2ff"; c.beginPath(); c.arc(5, -8, 3, 0, 7); c.fill(); c.restore();
+      c.fillStyle = "#5ef2ff"; c.beginPath(); c.arc(5, -8, 3, 0, 7); Crisp.glowFill(c, "#5ef2ff", 8); c.fill();
       c.strokeStyle = "#7c3aed"; c.beginPath(); c.moveTo(-17, 4); c.lineTo(17, 4); c.stroke();
       c.fillStyle = "#ff8ab3"; c.beginPath(); c.arc(0, 12, 3, 0, 7); c.fill();
     },
@@ -942,8 +945,7 @@ const AVATARS = [
       c.fillStyle = g; pathRoundRect(c, -16, -22, 32, 44, 10); c.fill();
       c.fillStyle = "#9f88d6"; c.beginPath(); c.arc(-10, -16, 7, 0, 7); c.fill();
       c.fillStyle = "#1a1430"; pathRoundRect(c, -12, -16, 24, 12, 4); c.fill();
-      c.save(); c.shadowColor = "#ff4d6d"; c.shadowBlur = 10;
-      c.fillStyle = "#ff4d6d"; pathRoundRect(c, -2, -12, 12, 4, 2); c.fill(); c.restore();
+      c.fillStyle = "#ff4d6d"; pathRoundRect(c, -2, -12, 12, 4, 2); Crisp.glowFill(c, "#ff4d6d", 10); c.fill();
       c.fillStyle = "#ffd166"; c.beginPath(); c.moveTo(0, 2); c.lineTo(5, 8); c.lineTo(0, 14); c.lineTo(-5, 8); c.fill();
     },
   },
@@ -956,25 +958,23 @@ const AVATARS = [
       c.beginPath();
       c.moveTo(-17, -16); c.lineTo(-8, -22); c.lineTo(9, -20); c.lineTo(17, -10);
       c.lineTo(15, 16); c.lineTo(6, 22); c.lineTo(-9, 21); c.lineTo(-17, 12); c.closePath(); c.fill();
-      c.save(); c.shadowColor = "#ff7a18"; c.shadowBlur = 8;
       c.strokeStyle = "#ff7a18"; c.lineWidth = 2.2;
-      c.beginPath(); c.moveTo(-10, -10); c.lineTo(-3, 0); c.lineTo(-8, 8); c.stroke();
-      c.beginPath(); c.moveTo(6, -6); c.lineTo(2, 4); c.lineTo(9, 12); c.stroke();
-      c.restore();
-      c.save(); c.shadowColor = "#ffd166"; c.shadowBlur = 6;
-      c.fillStyle = "#ffd166"; c.beginPath(); c.arc(2, -10, 2.4, 0, 7); c.arc(11, -10, 2.4, 0, 7); c.fill(); c.restore();
+      c.beginPath(); c.moveTo(-10, -10); c.lineTo(-3, 0); c.lineTo(-8, 8);
+      c.moveTo(6, -6); c.lineTo(2, 4); c.lineTo(9, 12);
+      Crisp.glowStroke(c, "#ff7a18", 8); c.stroke();
+      c.fillStyle = "#ffd166"; c.beginPath(); c.arc(2, -10, 2.4, 0, 7); c.moveTo(13.4, -10); c.arc(11, -10, 2.4, 0, 7);
+      Crisp.glowFill(c, "#ffd166", 6); c.fill();
     },
   },
   {
     name: "Frost Sprite",
     draw(c) {
-      c.save(); c.shadowColor = "#7fe6ff"; c.shadowBlur = 14;
       const g = c.createLinearGradient(0, -22, 0, 22);
       g.addColorStop(0, "#dff7ff"); g.addColorStop(1, "#7fd4ff");
       c.fillStyle = g;
       c.beginPath();
-      c.moveTo(0, -24); c.lineTo(15, -4); c.lineTo(8, 22); c.lineTo(-8, 22); c.lineTo(-15, -4); c.closePath(); c.fill();
-      c.restore();
+      c.moveTo(0, -24); c.lineTo(15, -4); c.lineTo(8, 22); c.lineTo(-8, 22); c.lineTo(-15, -4); c.closePath();
+      Crisp.glowFill(c, "#7fe6ff", 14); c.fill();
       c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 1.4;
       c.beginPath(); c.moveTo(0, -24); c.lineTo(0, 22); c.moveTo(-15, -4); c.lineTo(15, -4); c.stroke();
       c.fillStyle = "#2a4a66"; c.beginPath(); c.arc(2, -2, 2, 0, 7); c.arc(9, -2, 2, 0, 7); c.fill();
@@ -984,11 +984,9 @@ const AVATARS = [
   {
     name: "Neon Bee",
     draw(c) {
-      c.save(); c.shadowColor = "#7fe6ff"; c.shadowBlur = 8;
       c.fillStyle = "rgba(180,240,255,0.75)";
-      c.beginPath(); c.ellipse(-6, -14, 9, 6, -0.5, 0, 7); c.fill();
-      c.beginPath(); c.ellipse(-14, -9, 7, 5, -0.3, 0, 7); c.fill();
-      c.restore();
+      c.beginPath(); c.ellipse(-6, -14, 9, 6, -0.5, 0, 7); Crisp.glowFill(c, "#7fe6ff", 8); c.fill();
+      c.beginPath(); c.ellipse(-14, -9, 7, 5, -0.3, 0, 7); Crisp.glowFill(c, "#7fe6ff", 8); c.fill();
       c.strokeStyle = "#241a40"; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(8, -16); c.quadraticCurveTo(14, -26, 18, -24); c.stroke();
       c.fillStyle = "#241a40"; c.beginPath(); c.arc(18, -24, 2, 0, 7); c.fill();
@@ -1000,8 +998,8 @@ const AVATARS = [
       c.fillStyle = "#241a40";
       c.fillRect(-7, -16, 6, 38); c.fillRect(7, -16, 6, 38);
       c.restore();
-      c.save(); c.shadowColor = "#5ef2ff"; c.shadowBlur = 8;
-      c.fillStyle = "#5ef2ff"; c.beginPath(); c.moveTo(-14, 16); c.lineTo(-22, 20); c.lineTo(-14, 22); c.fill(); c.restore();
+      c.fillStyle = "#5ef2ff"; c.beginPath(); c.moveTo(-14, 16); c.lineTo(-22, 20); c.lineTo(-14, 22); c.closePath();
+      Crisp.glowFill(c, "#5ef2ff", 8); c.fill();
       c.fillStyle = "#241a40"; c.beginPath(); c.arc(10, -6, 2.4, 0, 7); c.fill();
       c.fillStyle = "#fff"; c.beginPath(); c.arc(11, -7, 0.9, 0, 7); c.fill();
     },
@@ -1101,20 +1099,25 @@ function draw(now = 0) {
 }
 
 function loop(now) {
-  if (world.last && now - world.last < world.frameMs) {
-    world.loopId = requestAnimationFrame(loop);
-    return;
-  }
-  const dt = Math.min(0.033, (now - world.last) / 1000);
-  world.last = now;
-  if (world.running) update(dt, now / 1000);
-  draw(now / 1000);
+  const n = clock(now);
+  for (let i = 0; i < n && world.running; i++) update(clock.dt, now / 1000);
+  if (n) draw(now / 1000);
   if (world.running || confetti.length) {
     world.loopId = requestAnimationFrame(loop);
   } else {
     world.loopId = 0;
   }
 }
+
+// The play area stretches with the window; keep its backing store at device pixels.
+let refitTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    Crisp.fitFixed(canvas, { pin: false });
+    if (backgrounds[world.level]) draw(performance.now() / 1000);   // repaint if the loop is idle
+  }, 120);
+});
 
 function warpToLevel() {
   if (world.mode !== "freeplay") return;
@@ -1128,6 +1131,7 @@ function drawAvatarThumb(avatar) {
   const cv = document.createElement("canvas");
   cv.width = 96;
   cv.height = 150;
+  Crisp.fitFixed(cv, { pin: false });   // CSS sizes the tile; width follows the 96:150 ratio
   const c = cv.getContext("2d");
   const g = c.createLinearGradient(0, 0, 0, 150);
   g.addColorStop(0, "#eadcff"); g.addColorStop(1, "#d6bcff");
@@ -1441,7 +1445,7 @@ function resumeGame() {
   showScreen(null);
   world.keys.clear();
   world.running = true;
-  world.last = performance.now();
+  clock.reset();
   if (!world.loopId) world.loopId = requestAnimationFrame(loop);
   music.play();
 }
