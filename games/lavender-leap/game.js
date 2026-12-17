@@ -254,13 +254,28 @@ function makeGeneratedLevel(index) {
   ];
   const theme = themes[index % themes.length];
   const palette = makePurplePalette(index);
-  const difficulty = index - 2;
-  // Levels grow longer as you climb.
-  const width = Math.min(9200, 2800 + index * 70);
-  // Moving platforms appear fast, then every platform moves by ~level 18.
-  const movingEvery = Math.max(1, 3 - Math.floor(difficulty / 8));
+  // Difficulty curve (levels 4-100; 1-3 are hand-built tutorials). Everything is
+  // driven by `ramp`, which climbs 0 -> 1 from level 4 to level 25, then a slower
+  // `late` term keeps tightening things all the way to level 100 so no stretch of
+  // levels plays the same. Felt milestones: every other pad moves from level 8,
+  // crumbling pads from level 12, every non-crumbling pad moves from level 18,
+  // diagonal movers from level 25.
+  const ramp = Math.min(1, Math.max(0, (n - 4) / 21));
+  const late = Math.min(1, Math.max(0, (n - 25) / 75));
+  // Levels grow longer as you climb (the finish pad is placed after the last jump).
+  let width = Math.min(9200, 2800 + index * 70);
+  const movingEvery = n < 8 ? 3 : n < 18 ? 2 : 1;
+  const moveSpeed = 0.8 + ramp * 1.3 + late * 0.5;           // rad/s: 0.8 -> 2.1 (L25) -> 2.6 (L100)
+  const moveAmp = 28 + ramp * 62 + late * 20;                // px:    28 -> 90 (L25) -> 110 (L100)
+  // Gaps are a share of the longest jump possible at that height difference:
+  // 50% on level 4 (a comfortable hop) up to 88% by level 25 and 92% by 100.
+  const gapShare = 0.5 + ramp * 0.38 + late * 0.04;
+  // Crumbling pads: from level 12, a growing share of the still pads give way a
+  // moment after you land (0.9s at first, 0.45s by level 60+).
+  const crumbleShare = n < 12 ? 0 : Math.min(0.6, 0.25 + (n - 12) * 0.008);
+  const crumbleDelay = Math.max(0.45, 0.9 - (n - 12) * 0.0094);
   // From early on, big gaps carry a second floor hazard; later ones move diagonally.
-  const doubleHazard = difficulty >= 8;
+  const doubleHazard = n >= 11;
   const platforms = [{ x: 0, y: 448, w: 430, h: 34, kind: "ground" }];
   const crystals = [];
   const hazards = [];
@@ -269,19 +284,22 @@ function makeGeneratedLevel(index) {
   while (x < width - 520) {
     const step = platforms.length;
     const y = step === 1 ? 390 : 300 + ((step * 53 + index * 29) % 120);
-    // Landing pads shrink steadily — precision is the main difficulty lever.
-    const w = Math.max(82, 160 - Math.floor(difficulty * 1.0) + ((step * 31 + index * 7) % 30));
+    // Landing pads shrink from ~200px wide to ~90 by level 25 and ~65 by level 100.
+    const w = Math.round(Math.max(60, 200 - ramp * 110 - late * 25 + (((step * 31 + index * 7) % 30) - 15)));
     const platform = { x, y, w, h: 26, kind: "soft" };
-    if (index > 1 && step > 1 && step % movingEvery === 0) {
-      platform.speed = 0.95 + Math.min(1.3, difficulty * 0.018);
-      const diag = difficulty >= 28 && (step + index) % 3 === 0;
+    const crumbles = step > 1 && (step * 7 + index) % 10 < crumbleShare * 10;
+    if (crumbles) {
+      platform.crumble = crumbleDelay;
+    } else if (step > 1 && step % movingEvery === 0) {
+      platform.speed = moveSpeed;
+      const diag = n >= 25 && (step + index) % 3 === 0;
       if (diag || (step + index) % 2 === 0) {
         platform.baseY = y;
-        platform.moveY = Math.min(110, 32 + difficulty * 1.3);
+        platform.moveY = Math.min(moveAmp, 470 - y);   // never dip into the floor hazards
       }
       if (diag || (step + index) % 2 === 1) {
         platform.baseX = x;
-        platform.moveX = Math.min(100, 34 + difficulty * 1.2);
+        platform.moveX = moveAmp;
       }
     }
     platforms.push(platform);
@@ -305,16 +323,19 @@ function makeGeneratedLevel(index) {
       hazards.push({ x: x + w + 150 + reach, y: 470, w: 112, h: 28, kind: step % 2 ? "saw" : "spikes" });
     }
 
-    // Gap grows with difficulty, but shrinks when the next platform sits higher
-    // (rising jumps lose horizontal reach) so every gap stays clearable.
+    // Gap is a share of the max jump reach for this height change, so every gap
+    // stays clearable (movers are phase-locked, so at their centre position the
+    // whole course matches these numbers).
     const nextY = 300 + (((step + 1) * 53 + index * 29) % 120);
-    const rise = y - nextY;
-    let voidLen = Math.min(260 + difficulty * 5, 365 - rise * 1.4);
-    voidLen = Math.max(150, Math.min(430, voidLen));
+    const voidLen = Math.max(150, Math.min(430, Math.round(gapShare * jumpReach(y - nextY))));
     x += w + voidLen;
   }
 
-  platforms.push({ x: width - 430, y: 430, w: 360, h: 34, kind: "ground" });
+  // Finish pad: one more jump of the same difficulty, then the level ends on it.
+  const last = platforms[platforms.length - 1];
+  const finishX = last.x + last.w + Math.max(150, Math.round(gapShare * jumpReach(last.y - 430)));
+  width = finishX + 430;
+  platforms.push({ x: finishX, y: 430, w: 360, h: 34, kind: "ground" });
   crystals.push({ x: width - 260, y: 375, r: 16, got: false });
 
   return {
@@ -328,6 +349,15 @@ function makeGeneratedLevel(index) {
     hazards,
     name: `Level ${n}`,
   };
+}
+
+// Longest horizontal gap (edge to edge) a full-speed jump clears when the next pad
+// sits `rise` px higher (negative = lower): run speed 430, jump 620, gravity 1550,
+// plus the 34px body width, and no coyote time or double jump.
+function jumpReach(rise) {
+  const disc = 620 * 620 - 2 * 1550 * rise;
+  if (disc <= 0) return 0;
+  return (430 * (620 + Math.sqrt(disc))) / 1550 + 34;
 }
 
 function makePurplePalette(index) {
@@ -465,8 +495,24 @@ function burst(x, y, color, count) {
   }
 }
 
-function updatePlatforms(now) {
+// Crumbling pads give way `crumble` seconds after you first land on one, then
+// come back a couple of seconds later (so a retry from the same spot works).
+const CRUMBLE_RESPAWN = 2.2;
+
+function updatePlatforms(now, dt = 0) {
   platforms.forEach((platform) => {
+    if (platform.crumble) {
+      if (platform.crumbleT != null) {
+        platform.crumbleT += dt;
+        if (platform.crumbleT >= platform.crumble) {
+          platform.crumbleT = null;
+          platform.gone = CRUMBLE_RESPAWN;
+          burst(platform.x + platform.w / 2, platform.y + 10, "#c9a7ff", 10);
+        }
+      } else if (platform.gone > 0) {
+        platform.gone = Math.max(0, platform.gone - dt);
+      }
+    }
     platform.prevX = platform.x;
     platform.prevY = platform.y;
     if (platform.moveX) platform.x = platform.baseX + Math.sin(now * platform.speed) * platform.moveX;
@@ -515,7 +561,7 @@ function updatePlayer(dt) {
 function resolveHorizontal() {
   const body = { x: player.x, y: player.y, w: player.w, h: player.h };
   platforms.forEach((platform) => {
-    if (!rectsOverlap(body, platform)) return;
+    if (platform.gone > 0 || !rectsOverlap(body, platform)) return;
     // A rising platform can poke a few px into a jumper's feet on the frame they
     // leave the ground (the ride offset only applies while grounded). That shallow
     // foot graze is NOT a wall hit — shoving the player sideways here is what
@@ -534,13 +580,14 @@ function resolveVertical() {
   player.grounded = false;
   player.ride = null;
   platforms.forEach((platform) => {
-    if (!rectsOverlap(body, platform)) return;
+    if (platform.gone > 0 || !rectsOverlap(body, platform)) return;
     if (player.vy > 0) {
       player.y = platform.y - player.h;
       player.vy = 0;
       player.grounded = true;
       player.coyote = 0.1;
       player.ride = platform;        // remember it so we ride its vertical movement next frame
+      if (platform.crumble && platform.crumbleT == null && !(platform.gone > 0)) platform.crumbleT = 0;
       player.x += platform.dx || 0;  // carry horizontal delta so the player sticks
       player.canDoubleJump = ownsDoubleJump();  // refresh the air-jump on every landing
     } else if (player.vy < 0 && player.prevY >= platform.y + platform.h - 8) {
@@ -632,7 +679,7 @@ function update(dt, now) {
     }
   }
   world.shake = Math.max(0, world.shake - dt * 16);
-  updatePlatforms(now);
+  updatePlatforms(now, dt);
   updatePlayer(dt);
   updateCollectibles();
   updateHazards();
@@ -749,9 +796,35 @@ function drawOldCloud(x, y, scale) {
 }
 
 function drawPlatform(platform) {
+  if (platform.gone > 0) return;
   const level = levels[world.level];
-  const x = Math.round(platform.x - world.cameraX);
+  let x = Math.round(platform.x - world.cameraX);
   ctx.save();
+  if (platform.crumble) {
+    // Crumbling pads look cracked and pale; they shake once you've landed.
+    const t = platform.crumbleT;
+    if (t != null) x += Math.round(Math.sin(t * 60) * Math.min(3, 1 + t * 4));
+    ctx.globalAlpha = t != null ? Math.max(0.35, 1 - t / platform.crumble * 0.6) : 1;
+    ctx.fillStyle = "#f1e6ff";
+    ctx.strokeStyle = level.trim;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    roundRect(x, platform.y, platform.w, platform.h, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#a78bfa";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let cx = x + 18; cx < x + platform.w - 10; cx += 28) {
+      ctx.moveTo(cx, platform.y + 4);
+      ctx.lineTo(cx + 6, platform.y + 13);
+      ctx.lineTo(cx + 1, platform.y + 22);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = platform.kind === "ground" ? level.platform : "#ffffff";
   ctx.strokeStyle = level.trim;
   ctx.lineWidth = 3;
