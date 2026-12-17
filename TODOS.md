@@ -12,7 +12,7 @@ Deferred work from the CEO plan review (2026-06-20). Critical-path tasks live in
 ## Scaling hardening (from the 2026-07-02 pre-scale review)
 Done in that pass: seed upsert, CI manifest+JS coverage, bounded scores/sessions,
 per-board score caps, per-account cosmetic prefs, dead-code cleanup. Deferred:
-- [ ] **(3) Store + leaderboard UI doesn't scale past ~8 games** (P1) — `shared/gamecenter.js` renders one `flex:1` tab per game and one segmented button per board (flat rows). At ~12–20 games the store tab bar and the leaderboard board list become unusable. Move to a scrollable/searchable game picker; group leaderboard boards under a game selector → mode sub-tabs. This is the main visual blocker to scaling out games.
+- [x] **(3) Store + leaderboard UI doesn't scale past ~8 games** (P1) — DONE 2026-12-17: both now use a horizontally scrolling game picker (search box past 8 games); leaderboards pick a game, then mode sub-tabs. Original note: — `shared/gamecenter.js` renders one `flex:1` tab per game and one segmented button per board (flat rows). At ~12–20 games the store tab bar and the leaderboard board list become unusable. Move to a scrollable/searchable game picker; group leaderboard boards under a game selector → mode sub-tabs. This is the main visual blocker to scaling out games.
 - [ ] **(4) In-process rate-limit/lockout state won't survive horizontal scaling** (P1) — `_last_score_at` (`backend/routes/game_routes.py`) and `_login_fails` (`backend/routes/auth_routes.py`) are per-process dicts: multi-instance deploys make limits per-instance (ineffective), and `_last_score_at` never evicts (unbounded memory). Move to Redis or a DB table (with TTL/eviction) before running more than one web instance.
 
 ## Deferred / watch-outs (from the review)
