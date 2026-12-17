@@ -94,3 +94,89 @@ describe('GameCenter.game(slug)', () => {
     assert.equal(w.GameCenter.game('game-a'), w.GameCenter.game('game-a'));
   });
 });
+
+// Many games (well past the old ~8 limit): the pickers must scroll + search, and
+// leaderboards group boards under a game picker with per-game mode sub-tabs.
+function bigManifest(n) {
+  const games = [];
+  for (let i = 1; i <= n; i++) {
+    const slug = 'g' + i;
+    const boards = [{ board: slug, label: 'Game ' + i, unit: '{n} pts' }];
+    if (i % 3 === 0) boards.push({ board: slug + '-hard', label: 'Game ' + i + ' · Hard', unit: '{n} pts' });
+    games.push({ slug, name: 'Game ' + i, leaderboards: boards, items: [{ key: slug + '_it', name: 'It', desc: 'd', price: 1 }] });
+  }
+  return { games };
+}
+async function bootWith(manifest, user) {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>',
+    { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true });
+  const { window } = dom;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  window.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/shared/catalog.json')) return { ok: true, json: async () => manifest };
+    if (u.includes('/api/me')) return { ok: !!user, status: user ? 200 : 401, json: async () => (user || {}) };
+    if (u.includes('/api/leaderboard/')) return { ok: true, status: 200, json: async () => [] };
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const s = window.document.createElement('script');
+  s.textContent = SDK;
+  window.document.body.appendChild(s);
+  await window.GameCenter.catalog();
+  return window;
+}
+const typeSearch = (w, root, q) => {
+  const input = root.querySelector('[data-gsearch]');
+  input.value = q;
+  input.dispatchEvent(new w.Event('input'));
+};
+
+describe('pickers scale past ~8 games', () => {
+  test('store: few games -> no search box; tabs never squeeze (flex:none, scrollable row)', async () => {
+    const w = await boot(USER);
+    await w.GameCenter.openStore('game-a');
+    const root = w.document.querySelector('#gc-store [data-tabs]');
+    assert.equal(root.querySelector('[data-gsearch-wrap]').style.display, 'none');
+    assert.equal(root.querySelector('[data-grow]').style.overflowX, 'auto');
+    root.querySelectorAll('[data-tab]').forEach((b) => assert.equal(b.style.flex, '0 0 auto'));
+  });
+
+  test('store: 20 games -> search filters tabs, Enter picks the first match', async () => {
+    const w = await bootWith(bigManifest(20), USER);
+    await w.GameCenter.openStore('g1');
+    const root = w.document.querySelector('#gc-store [data-tabs]');
+    assert.equal(root.querySelectorAll('[data-tab]').length, 20);
+    assert.equal(root.querySelector('[data-gsearch-wrap]').style.display, 'block');
+    typeSearch(w, root, 'game 1');   // Game 1, 10..19
+    assert.equal(root.querySelectorAll('[data-tab]').length, 11);
+    typeSearch(w, root, '17');
+    root.querySelector('[data-gsearch]').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter' }));
+    assert.equal(w.localStorage.getItem('lastStoreTab'), 'g17');
+    assert.equal(w.document.querySelector('#gc-store [data-tab][aria-pressed="true"]').getAttribute('data-tab'), 'g17');
+    typeSearch(w, root, 'zzz');
+    assert.match(root.querySelector('[data-grow]').textContent, /No games match/);
+  });
+
+  test('leaderboards: one chip per game, mode sub-tabs only for multi-board games', async () => {
+    const w = await bootWith(bigManifest(20), USER);
+    await w.GameCenter.openLeaderboards();
+    const lb = w.document.getElementById('gc-lb');
+    assert.equal(lb.querySelectorAll('[data-lbgame]').length, 20);
+    assert.equal(lb.querySelector('[data-boards]').style.display, 'none');   // g1 has one board
+    lb.querySelector('[data-lbgame="g3"]').click();
+    const modes = [...lb.querySelectorAll('[data-boards] [data-board]')].map((b) => b.textContent);
+    assert.deepEqual(modes, ['Classic', 'Hard']);
+    lb.querySelectorAll('[data-boards] [data-board]')[1].click();
+    assert.equal(w.localStorage.getItem('lastLbBoard'), 'g3-hard');
+  });
+
+  test('leaderboards: a game handle opens on its own board; global open remembers the last one', async () => {
+    const w = await bootWith(bigManifest(20), USER);
+    await w.GameCenter.game('g9').openLeaderboards();
+    const lb = w.document.getElementById('gc-lb');
+    assert.equal(lb.querySelector('[data-lbgame][aria-pressed="true"]').getAttribute('data-lbgame'), 'g9');
+    lb.style.display = 'none';
+    await w.GameCenter.openLeaderboards();
+    assert.equal(lb.querySelector('[data-lbgame][aria-pressed="true"]').getAttribute('data-lbgame'), 'g9');
+  });
+});

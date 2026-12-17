@@ -318,8 +318,12 @@
   function buildFromManifest(m) {
     STORE_CATALOG = {}; STORE_TABS = []; LB_BOARDS = [];
     ((m && m.games) || []).forEach((g) => {
-      (g.leaderboards || []).forEach((b) =>
-        LB_BOARDS.push({ game: b.board, label: b.label, unit: makeUnit(b.unit) }));
+      (g.leaderboards || []).forEach((b) => {
+        // Mode name for the sub-tab: explicit `mode`, else the label after "Game · ", else Classic.
+        const dot = String(b.label || '').indexOf(' · ');
+        const mode = b.mode || (dot >= 0 ? b.label.slice(dot + 3) : 'Classic');
+        LB_BOARDS.push({ game: b.board, label: b.label, unit: makeUnit(b.unit), slug: g.slug, gameName: g.name || g.slug, mode: mode });
+      });
       const skins = (g.avatars || []).filter((a) => a.price > 0).map((a) => ({ key: a.key, name: a.name, price: a.price }));
       const items = (g.items || []).filter((it) => !it.hidden);
       const locals = g.skinGroups || [];
@@ -349,6 +353,58 @@
     return /^★\s/.test(label) ? '<i class="ti ti-coin"></i> ' + escapeHtml(label.replace(/^★\s*/, '')) : escapeHtml(label);
   }
 
+  // ===== Game picker shared by the Store and Leaderboards =====
+  // One chip per game in a horizontally scrolling row (never squeezed: chips keep
+  // their natural width), plus a search box once there are enough games that
+  // scrolling alone gets tedious. Scales to dozens of games.
+  const PICKER_SEARCH_MIN = 9;   // search box appears once there are more than 8 games
+  function chipHtml(label, attr, active) {
+    return '<button ' + attr + (active ? ' aria-pressed="true"' : '') + ' style="flex:none;white-space:nowrap;scroll-snap-align:start;padding:8px 13px;border-radius:11px;border:1px solid ' +
+      (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
+      (active ? '#fff' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
+  }
+  function pickerShellHtml(attr) {
+    return '<div ' + attr + '>' +
+      '<div data-gsearch-wrap style="display:none;position:relative;margin-bottom:8px">' +
+        '<i class="ti ti-search" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--gc-muted);pointer-events:none"></i>' +
+        '<input data-gsearch type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" style="width:100%;box-sizing:border-box;' +
+        'padding:9px 12px 9px 32px;border-radius:11px;border:1px solid var(--gc-line);background:var(--gc-field);color:var(--gc-field-ink);font:600 14px Nunito,system-ui,sans-serif">' +
+      '</div>' +
+      '<div data-grow role="tablist" style="display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;' +
+      '-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px"></div>' +
+    '</div>';
+  }
+  // games: [{ key, name }]. attrName: data-* attribute set to each chip's key.
+  function renderPicker(root, games, attrName, activeKey) {
+    const wrap = root.querySelector('[data-gsearch-wrap]');
+    const input = root.querySelector('[data-gsearch]');
+    const row = root.querySelector('[data-grow]');
+    const searchable = games.length >= PICKER_SEARCH_MIN;
+    wrap.style.display = searchable ? 'block' : 'none';
+    const q = searchable ? input.value.trim().toLowerCase() : '';
+    const shown = q ? games.filter((g) => g.name.toLowerCase().indexOf(q) >= 0) : games;
+    row.innerHTML = shown.length
+      ? shown.map((g) => chipHtml(g.name, attrName + '="' + escapeHtml(g.key) + '"', g.key === activeKey)).join('')
+      : '<span style="color:var(--gc-muted);font-size:13px;padding:8px 2px">No games match “' + escapeHtml(input.value.trim()) + '”</span>';
+    // Keep the selected game visible without scrolling the page itself.
+    const on = row.querySelector('[aria-pressed="true"]');
+    if (on && row.scrollWidth > row.clientWidth) {
+      const l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth;
+      if (l < row.scrollLeft) row.scrollLeft = l - 8;
+      else if (r > row.scrollLeft + row.clientWidth) row.scrollLeft = r - row.clientWidth + 8;
+    }
+  }
+  // Wire a picker's search box: re-render as you type; Enter picks the first match.
+  function wirePickerSearch(root, rerender) {
+    const input = root.querySelector('[data-gsearch]');
+    input.addEventListener('input', rerender);
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const first = root.querySelector('[data-grow] button');
+      if (first) { e.preventDefault(); first.click(); }
+    });
+  }
+
   function buildStore() {
     if (storeEl) return storeEl;
     const wrap = document.createElement('div');
@@ -369,12 +425,13 @@
             '<button data-close aria-label="Close" style="border:none;background:var(--gc-field);color:var(--gc-field-ink);border-radius:11px;width:38px;height:38px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x"></i></button>' +
           '</div>' +
         '</div>' +
-        '<div data-tabs style="display:flex;gap:8px;margin:16px 0"></div>' +
+        '<div style="margin:16px 0">' + pickerShellHtml('data-tabs') + '</div>' +
         '<div data-msg style="min-height:16px;color:var(--gc-accent);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
         '<div data-body></div>' +
       '</div>' +
       '</div>';
     wrap.addEventListener('click', onStoreClick);
+    wirePickerSearch(wrap.querySelector('[data-tabs]'), renderStoreTabs);
     document.body.appendChild(wrap);
     storeEl = wrap;
     return wrap;
@@ -408,16 +465,16 @@
       '<div style="color:var(--gc-muted);font-size:12px;font-weight:600">' + escapeHtml(opts.sub || '') + '</div></div>' + btn + '</div>';
   }
 
+  function renderStoreTabs() {
+    if (!storeEl) return;
+    renderPicker(storeEl.querySelector('[data-tabs]'),
+      STORE_TABS.map((g) => ({ key: g, name: STORE_CATALOG[g].name })), 'data-tab', storeTab);
+  }
+
   function renderStore() {
     if (!storeEl) return;
     storeEl.querySelector('[data-coins]').innerHTML = '<i class="ti ti-coin"></i> ' + ((storeUser && storeUser.coins) || 0);
-    const tabsEl = storeEl.querySelector('[data-tabs]');
-    tabsEl.innerHTML = STORE_TABS.map((g) => {
-      const on = g === storeTab;
-      return '<button data-tab="' + g + '" style="flex:1;padding:9px 8px;border-radius:12px;border:1px solid ' +
-        (on ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (on ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
-        (on ? '#fff' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(STORE_CATALOG[g].name) + '</button>';
-    }).join('');
+    renderStoreTabs();
     const body = storeEl.querySelector('[data-body]');
     if (!storeUser) { body.innerHTML = ''; return; }
     const cat = STORE_CATALOG[storeTab];
@@ -579,13 +636,15 @@
           '<div style="font-family:Fredoka,sans-serif;font-size:24px;font-weight:700">Leaderboards</div>' +
           '<button data-close aria-label="Close" style="border:none;background:var(--gc-field);color:var(--gc-field-ink);border-radius:11px;width:38px;height:38px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x"></i></button>' +
         '</div>' +
-        '<div data-boards style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px"></div>' +
+        '<div style="margin:16px 0 10px">' + pickerShellHtml('data-lbgames') + '</div>' +
+        '<div data-boards style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px"></div>' +
         '<div data-scope style="display:flex;gap:8px;margin-bottom:12px"></div>' +
         '<div data-msg style="min-height:16px;color:var(--gc-accent);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
         '<ol data-list style="list-style:none;margin:0;padding:0"></ol>' +
       '</div>' +
       '</div>';
     wrap.addEventListener('click', onLbClick);
+    wirePickerSearch(wrap.querySelector('[data-lbgames]'), renderLb);
     document.body.appendChild(wrap);
     lbEl = wrap;
     return wrap;
@@ -595,9 +654,30 @@
       (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
       (active ? '#fff' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
   }
+  // Games that have boards, in manifest order: [{ key: slug, name, boards: [LB_BOARDS idx] }].
+  function lbGames() {
+    const out = [], by = {};
+    LB_BOARDS.forEach((b, i) => {
+      if (!by[b.slug]) { by[b.slug] = { key: b.slug, name: b.gameName, boards: [] }; out.push(by[b.slug]); }
+      by[b.slug].boards.push(i);
+    });
+    return out;
+  }
+  function selectLbBoard(i) {
+    lbIdx = i;
+    try { localStorage.setItem('lastLbBoard', LB_BOARDS[i].game); } catch (x) {}
+  }
   function renderLb() {
-    lbEl.querySelector('[data-boards]').innerHTML =
-      LB_BOARDS.map((b, i) => lbSeg(b.label, 'data-board="' + i + '"', i === lbIdx)).join('');
+    const games = lbGames();
+    const cur = LB_BOARDS[lbIdx];
+    renderPicker(lbEl.querySelector('[data-lbgames]'), games, 'data-lbgame', cur && cur.slug);
+    // Mode sub-tabs for the selected game (hidden when it has a single board).
+    const g = cur && games.find((x) => x.key === cur.slug);
+    const boardsEl = lbEl.querySelector('[data-boards]');
+    boardsEl.style.display = g && g.boards.length > 1 ? 'flex' : 'none';
+    boardsEl.innerHTML = g && g.boards.length > 1
+      ? g.boards.map((i) => lbSeg(LB_BOARDS[i].mode, 'data-board="' + i + '"', i === lbIdx)).join('')
+      : '';
     lbEl.querySelector('[data-scope]').innerHTML =
       lbSeg('Global', 'data-scope="global"', lbScope === 'global') +
       lbSeg('My runs', 'data-scope="personal"', lbScope === 'personal');
@@ -635,13 +715,26 @@
   function onLbClick(e) {
     const t = e.target;
     if (t === lbEl || (t.closest && t.closest('[data-close]'))) { lbEl.style.display = 'none'; return; }
+    const gameEl = t.closest && t.closest('[data-lbgame]');
+    if (gameEl) {
+      const g = lbGames().find((x) => x.key === gameEl.getAttribute('data-lbgame'));
+      if (g && LB_BOARDS[lbIdx].slug !== g.key) { selectLbBoard(g.boards[0]); renderLb(); loadLbList(); }
+      return;
+    }
     const boardEl = t.closest && t.closest('[data-board]');
-    if (boardEl) { lbIdx = +boardEl.getAttribute('data-board'); renderLb(); loadLbList(); return; }
+    if (boardEl) { selectLbBoard(+boardEl.getAttribute('data-board')); renderLb(); loadLbList(); return; }
     const scopeEl = t.closest && t.closest('[data-scope]');
     if (scopeEl) { lbScope = scopeEl.getAttribute('data-scope'); renderLb(); loadLbList(); return; }
   }
-  async function openLeaderboards() {
+  // game (optional): a game slug or board id to open on; else the last board viewed.
+  async function openLeaderboards(game) {
     await loadCatalog();
+    if (!LB_BOARDS.length) return;
+    let last = null; try { last = localStorage.getItem('lastLbBoard'); } catch (x) {}
+    let i = game ? LB_BOARDS.findIndex((b) => b.game === game) : -1;
+    if (i < 0 && game) i = LB_BOARDS.findIndex((b) => b.slug === game);
+    if (i < 0 && last) i = LB_BOARDS.findIndex((b) => b.game === last);
+    selectLbBoard(i >= 0 ? i : Math.min(lbIdx, LB_BOARDS.length - 1));
     buildLb(); renderLb(); lbEl.style.display = 'block';
     GameCenter.me().then((r) => { lbMyName = (r.ok && r.data && r.data.username) || null; loadLbList(); });
   }
@@ -694,7 +787,7 @@
       use: function (key) { return request('/api/use', 'POST', { item: key }).then((r) => { if (r.ok) emit(r.data); return r; }); },
       buy: function (key, kind) { return request('/api/store/buy', 'POST', { kind: kind || 'item', key: key }).then((r) => { if (r.ok) emit(r.data); return r; }); },
       openStore: function () { return openStore(slug); },
-      openLeaderboards: function () { return openLeaderboards(); },
+      openLeaderboards: function (board) { return openLeaderboards(board || slug); },
     };
     window.addEventListener('gc:wallet', (e) => { if (e && e.detail) emit(e.detail); });
     _gameInstances[slug] = api;
