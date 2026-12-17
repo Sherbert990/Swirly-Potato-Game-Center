@@ -164,6 +164,7 @@
 <body>
 <!-- Shared Game Center SDK: adds the "← Home" button, Settings, and PWA service worker -->
 <script src="/shared/gamecenter.js"></script>
+<script src="/shared/crisp.js"></script>
 <div id="wrap"><canvas id="c"></canvas><div id="joy"><div id="joyk"></div></div></div>
 
 <!-- HUD -->
@@ -1033,7 +1034,7 @@
   function resize(){
     W = window.innerWidth || document.documentElement.clientWidth || canvas.clientWidth || 680;
     H = window.innerHeight || document.documentElement.clientHeight || canvas.clientHeight || 480;
-    canvas.width = W; canvas.height = H;
+    Crisp.fit(canvas, W, H);   // retina-sharp; drawing stays in CSS pixels
   }
   addEventListener('resize', resize);
   // If the page comes back from the browser's back/forward cache, the old script

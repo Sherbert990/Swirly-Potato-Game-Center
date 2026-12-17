@@ -205,6 +205,7 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
   <button id="jumpPad"><i class="ti ti-arrow-up" aria-hidden="true"></i>Jump</button>
 </div>
 <script src="/shared/gamecenter.js"></script>
+<script src="/shared/crisp.js"></script>
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -374,8 +375,7 @@ function resize() {
   // but the play column is capped and centered so platforms stay reachable.
   W = Math.min(CANVAS_W, MAX_PLAY_W);
   OX = Math.round((CANVAS_W - W) / 2);
-  canvas.width = CANVAS_W;
-  canvas.height = H;
+  Crisp.fit(canvas, CANVAS_W, H);   // retina-sharp; drawing stays in CSS pixels
   // If a run hasn't started moving yet, re-center the idle player on the
   // starting platform so a late-arriving real viewport size still plays right.
   if (game && game.player && game.maxHeight <= game.heightBonus) {
@@ -670,8 +670,15 @@ function draw() {
   ctx.restore();
 }
 
-function loop() {
-  if (game && game.alive) { update(); draw(); }
+// update() moves a fixed amount per call, tuned for 60 Hz. A fixed-step clock keeps
+// that speed on 120 Hz iPads (which would otherwise run the game twice as fast).
+const clock = Crisp.fixedStep(60);
+function loop(now) {
+  const n = clock(now);
+  if (game && game.alive) {
+    for (let i = 0; i < n && game.alive; i++) update();
+    if (n) draw();
+  }
   requestAnimationFrame(loop);
 }
 
@@ -689,6 +696,7 @@ function buildPicker(container, getSel, onPick, indices) {
     btn.title = a.name;
     const cv = document.createElement('canvas');
     cv.width = 46; cv.height = 66;
+    Crisp.fitFixed(cv);
     const c = cv.getContext('2d');
     c.save(); c.translate(3.5, 11); c.scale(1.4, 1.4);
     drawAvatar(c, 0, 0, 28, 36, a);
@@ -1034,7 +1042,7 @@ window.addEventListener('mouseup', () => { touchJump = false; });
 
 // Start the render loop but NOT a live game — the canvas stays its dark backdrop
 // until the player presses Play, so the gameplay doesn't flash before the menu.
-loop();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 /* The Stickmen Hub service worker — installable + offline app shell.
  * Bump CACHE on any shell change so old caches purge. */
-const CACHE = 'stickmen-v34';
+const CACHE = 'stickmen-v35';
 const SHELL = [
   '/', '/manifest.webmanifest',
-  '/shared/gamecenter.js', '/shared/catalog.json',
-  '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=39', '/games/lavender-leap/styles.css',
+  '/shared/gamecenter.js', '/shared/crisp.js', '/shared/catalog.json',
+  '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=40', '/games/lavender-leap/styles.css',
   '/games/dont-look-down/dont_look_down.html',
   '/games/echo/index.html',
   '/games/archery-range/index.html',
