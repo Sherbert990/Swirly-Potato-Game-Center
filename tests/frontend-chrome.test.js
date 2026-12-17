@@ -160,6 +160,23 @@ describe("Don't Look Down — dont_look_down.html", () => {
     assert.match(html, /const THEMES = \[/);
   });
 
+  test('double jump by default; Triple Jump is a store upgrade', () => {
+    assert.match(html, /function airJumps\(\) \{ return \(currentUser && currentUser\.tripleJump\) \? 2 : 1; \}/);
+    assert.doesNotMatch(html, /jumpsLeft = 2/, 'a hard-coded 2 air jumps would give everyone triple jump');
+    const dld = JSON.parse(read('shared/catalog.json')).games.find(g => g.slug === 'dont-look-down');
+    const tj = dld.items.find(i => i.key === 'dld_triple_jump');
+    assert.ok(tj && tj.permanent && tj.price >= 300, 'Triple Jump should be an expensive permanent upgrade');
+  });
+
+  test('Shatter and Shifting modes post to their own boards', () => {
+    const dld = JSON.parse(read('shared/catalog.json')).games.find(g => g.slug === 'dont-look-down');
+    const boards = dld.leaderboards.map(b => b.board);
+    for (const b of ['dont-look-down', 'dont-look-down-shatter', 'dont-look-down-moving']) {
+      assert.ok(boards.includes(b), `missing board ${b}`);
+      assert.ok(html.includes(`'${b}'`), `game never posts to ${b}`);
+    }
+  });
+
   test('login lives at the hub — bespoke auth + dead store are removed', () => {
     for (const sym of ['id="authScreen"', 'id="storeScreen"', 'function setAuthMode', 'function renderStore', 'const STORE_ITEMS']) {
       assert.ok(!html.includes(sym), `stale chrome present: ${sym}`);
