@@ -334,11 +334,12 @@
   function ac(){
     if (muted) return null;
     if (!actx){ try {
-      actx = new (window.AudioContext || window.webkitAudioContext)();
+      actx = GameCenter.audio();   // shared context, unlocked on the first tap
+      if (!actx) return null;
       sfxBus = actx.createGain(); sfxBus.gain.value = 0.75; sfxBus.connect(actx.destination);
       musicBus = actx.createGain(); musicBus.gain.value = 0.16; musicBus.connect(actx.destination);
-    } catch(e){ return null; } }
-    if (actx.state === 'suspended') actx.resume();
+    } catch(e){ actx = null; return null; } }
+    GameCenter.audio();   // resume if the page was backgrounded
     return actx;
   }
   function blip(freq, dur, type, gain, slideTo){

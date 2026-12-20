@@ -531,9 +531,7 @@
   let actx = null;
   function audio(){
     if (muted) return null;
-    if (!actx){ try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(_){ return null; } }
-    if (actx.state === 'suspended') actx.resume();
-    return actx;
+    return actx = GameCenter.audio();   // shared context, unlocked on the first tap
   }
   function tone(freq, dur, type='sine', gain=0.12, when=0){
     const a = audio(); if (!a) return;

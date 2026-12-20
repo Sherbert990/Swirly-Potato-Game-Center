@@ -846,9 +846,7 @@ try { const v = localStorage.getItem('dldMusic'); if (v !== null) musicWanted = 
 let mActx = null, musicGain = null, musicOn = false, schedTimer = null;
 let mBar = 0, mStep = 0, mNext = 0;
 function mAudio() {
-  if (!mActx) { try { mActx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
-  if (mActx.state === 'suspended') mActx.resume();
-  return mActx;
+  return mActx = GameCenter.audio();   // shared context, unlocked on the first tap
 }
 function musicNote(freq, t, dur, wave, g) {
   if (!musicGain) return;

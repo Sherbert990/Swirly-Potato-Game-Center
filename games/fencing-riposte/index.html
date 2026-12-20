@@ -214,7 +214,7 @@ function refreshStats(){ $('menuCoins').textContent=coins; $('menuRetries').text
 // ===== AUDIO =====
 let actx,masterGain,muted=false,noiseBuf,musicStep=0,musicNextTime=0,currentBd=BASE_BD;
 function mtof(m){return 440*Math.pow(2,(m-69)/12);}
-function initAudio(){ actx=new(window.AudioContext||window.webkitAudioContext)();
+function initAudio(){ actx=GameCenter.audio();   // shared context, unlocked on the first tap
   masterGain=actx.createGain(); masterGain.gain.value=muted?0:0.5; masterGain.connect(actx.destination);
   const n=actx.sampleRate*0.4; noiseBuf=actx.createBuffer(1,n,actx.sampleRate);
   const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++)d[i]=Math.random()*2-1; }
@@ -481,7 +481,7 @@ addEventListener('gc:settings', ()=>{ if(state!=='menu') $('pad').classList.togg
 function gotoMenu(){state='menu';p=null;refreshStats();showScreen('menu');}
 // Quit mid-game: bank anything earned this match first so no coins are lost.
 function quitToMenu(){ if(state==='playing'||state==='retry') bankEarned(); gotoMenu(); }
-function startGame(m){ mode=m; if(!actx)initAudio(); actx.resume();
+function startGame(m){ mode=m; if(!actx)initAudio(); GameCenter.audio();
   player=0;rival=0;winner=null;turnIndex=0;earned=0;lunge={side:null,t:0};msg={txt:'',t:0};
   currentBd=BASE_BD;musicStep=0;musicNextTime=actx.currentTime+0.25;
   layoutPad();

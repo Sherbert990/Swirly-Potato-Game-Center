@@ -402,7 +402,7 @@
 
   // ---------- audio (synth, no files) ----------
   let actx = null;
-  function audio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(actx&&actx.state==='suspended') actx.resume(); return actx; }
+  function audio(){ return actx = GameCenter.audio(); }   // shared context, unlocked on the first tap
   function blip(freq, dur, type='sine', vol=0.12, slideTo=null){
     if(muted) return; const a = audio(); if(!a) return;
     const o = a.createOscillator(), g = a.createGain();

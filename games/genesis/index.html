@@ -1726,7 +1726,7 @@ enterKey('starName','newSysCreate'); enterKey('completeName','completeSave');
    ============================================================ */
 let actx=null, music=null; const MUSIC_KEY='genesis_music';
 function buildMusic(){
-  actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+  actx = GameCenter.audio();   // shared context, unlocked on the first tap
   const master=actx.createGain(); master.gain.value=0; master.connect(actx.destination);
   master.gain.linearRampToValueAtTime(0.6, actx.currentTime+3);   // overall level (chimes lead)
   // soft sine pad — quiet, no buzzy harmonics, sits up an octave so it doesn't rumble
@@ -1744,7 +1744,7 @@ function chime(dest,freq){ const o=actx.createOscillator(); o.type='sine'; o.fre
   const g=actx.createGain(); g.gain.value=0; o.connect(g); g.connect(dest);
   const t=actx.currentTime; g.gain.linearRampToValueAtTime(0.08,t+0.04); g.gain.exponentialRampToValueAtTime(0.0001,t+3);
   o.start(t); o.stop(t+3.1); }
-function startMusic(){ if(music) return; try{ music=buildMusic(); if(actx.state==='suspended')actx.resume(); }catch(e){ music=null; } updateMusicBtn(); }
+function startMusic(){ if(music) return; try{ music=buildMusic(); }catch(e){ music=null; } updateMusicBtn(); }
 function stopMusic(){ if(!music) return; const m=music; music=null; clearInterval(m.bell);
   try{ const t=actx.currentTime; m.master.gain.cancelScheduledValues(t); m.master.gain.setValueAtTime(m.master.gain.value,t);
     m.master.gain.linearRampToValueAtTime(0,t+1);
