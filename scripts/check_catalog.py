@@ -9,6 +9,7 @@ that, with no database required. Wire it into CI / a pre-commit hook.
 
 Run:  python scripts/check_catalog.py     (exits non-zero on any problem)
 """
+import re
 import sys
 from pathlib import Path
 
@@ -19,6 +20,42 @@ from backend.seed import load_catalog, derive  # noqa: E402
 # Column limits from backend/models.py — a value over these would break inserts.
 LIMITS = {"game_slug": 40, "game_name": 80, "avatar_key": 40, "avatar_name": 60,
           "item_key": 40, "item_name": 60, "item_type": 20}
+
+
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+THEME_FIELDS = ("accent", "onAccent", "ink")
+MIN_TEXT_CONTRAST = 4.5   # WCAG AA for normal-size text
+
+
+def _luminance(hex_color):
+    def chan(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b)
+
+
+def contrast(a, b):
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def check_theme(slug, theme, errors):
+    """Each game's three colours: present, #rrggbb, and readable."""
+    if not isinstance(theme, dict):
+        errors.append(f"game '{slug}' missing 'theme' (accent, onAccent, ink)")
+        return
+    for field in THEME_FIELDS:
+        if not HEX.match(str(theme.get(field, ""))):
+            errors.append(f"game '{slug}' theme.{field} must be a #rrggbb colour")
+    if any(not HEX.match(str(theme.get(f, ""))) for f in THEME_FIELDS):
+        return
+    c = contrast(theme["accent"], theme["onAccent"])
+    if c < MIN_TEXT_CONTRAST:
+        errors.append(f"game '{slug}' theme: onAccent on accent is {c:.2f}:1, needs {MIN_TEXT_CONTRAST}:1")
+    c = contrast(theme["ink"], "#ffffff")
+    if c < MIN_TEXT_CONTRAST:
+        errors.append(f"game '{slug}' theme: ink on white is {c:.2f}:1, needs {MIN_TEXT_CONTRAST}:1")
 
 
 def check(catalog):
@@ -47,6 +84,7 @@ def check(catalog):
             errors.append(f"slug too long: '{slug}'")
         if not g.get("leaderboards"):
             errors.append(f"game '{slug}' has no leaderboards")
+        check_theme(slug, g.get("theme"), errors)
         for b in g.get("leaderboards", []):
             if not b.get("board") or not b.get("label"):
                 errors.append(f"game '{slug}' leaderboard missing board/label")

@@ -23,7 +23,7 @@
     --gc-plate-bg:#eef4fb; --gc-plate:url('/design/hub/background.png');
     --gc-panel:rgba(255,255,255,.94); --gc-ink:#243a5e; --gc-muted:#5a6b86;
     --gc-line:rgba(190,205,230,.9); --gc-accent:#7d2ae8; --gc-accent2:#1d9e75;
-    --gc-coin:#c8920c; --gc-chip:#f4f7fc; --gc-chip-line:#dbe4f3;
+    --gc-coin:#c8920c; --gc-on-accent:#fff; --gc-accent-ink:#7d2ae8; --gc-accent-rgb:125,42,232; --gc-chip:#f4f7fc; --gc-chip-line:#dbe4f3;
     --gc-field:#f1ecfb; --gc-field-ink:#6a5d86; --gc-row-line:#eef1f6;
     --gc-scrim:rgba(40,60,110,.30); --gc-shadow:0 10px 40px rgba(40,60,110,.25);
   }
@@ -31,7 +31,7 @@
     --gc-plate-bg:#0e1226; --gc-plate:none;
     --gc-panel:rgba(22,28,48,.94); --gc-ink:#e7edfb; --gc-muted:#9aa8c6;
     --gc-line:rgba(80,60,135,.9); --gc-accent:#9b6bff; --gc-accent2:#2bbf95;
-    --gc-coin:#ffd479; --gc-chip:#231d44; --gc-chip-line:#34285c;
+    --gc-coin:#ffd479; --gc-on-accent:#fff; --gc-accent-ink:#9b6bff; --gc-accent-rgb:155,107,255; --gc-chip:#231d44; --gc-chip-line:#34285c;
     --gc-field:#2a2150; --gc-field-ink:#a596d0; --gc-row-line:#2a2150;
     --gc-scrim:rgba(6,8,20,.66); --gc-shadow:0 10px 40px rgba(0,0,0,.55);
   }`;
@@ -125,7 +125,7 @@
     btn.style.cssText = 'flex:1;padding:9px 8px;border-radius:11px;display:inline-flex;align-items:center;' +
       'justify-content:center;gap:6px;border:1px solid ' +
       (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') +
-      ';color:' + (active ? '#fff' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer';
+      ';color:' + (active ? 'var(--gc-on-accent)' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer';
   }
   function refreshSettings() {
     if (!settingsEl) return;
@@ -179,7 +179,7 @@
     b.setAttribute('aria-label', 'Settings');
     b.style.cssText =
       'position:fixed;top:54px;left:10px;z-index:99999;border:none;cursor:pointer;' +
-      'font-size:18px;line-height:1;color:#fff;background:var(--gc-accent);display:flex;align-items:center;justify-content:center;' +
+      'font-size:18px;line-height:1;color:var(--gc-on-accent);background:var(--gc-accent);display:flex;align-items:center;justify-content:center;' +
       'width:40px;height:36px;border-radius:20px;box-shadow:0 2px 8px rgba(40,60,110,.3)';
     b.addEventListener('click', openSettings);
     document.body.appendChild(b);
@@ -196,7 +196,7 @@
     a.setAttribute('aria-label', 'Back to The Stickmen Hub');
     a.style.cssText =
       'position:fixed;top:10px;left:10px;z-index:99999;text-decoration:none;display:inline-flex;align-items:center;gap:6px;' +
-      'font:600 13px/1 Nunito,system-ui,sans-serif;color:#fff;' +
+      'font:600 13px/1 Nunito,system-ui,sans-serif;color:var(--gc-on-accent);' +
       'background:var(--gc-accent);padding:8px 12px;border-radius:20px;' +
       'box-shadow:0 2px 8px rgba(40,60,110,.3)';
     document.body.appendChild(a);
@@ -361,7 +361,7 @@
   function chipHtml(label, attr, active) {
     return '<button ' + attr + (active ? ' aria-pressed="true"' : '') + ' style="flex:none;white-space:nowrap;scroll-snap-align:start;padding:8px 13px;border-radius:11px;border:1px solid ' +
       (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
-      (active ? '#fff' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
+      (active ? 'var(--gc-on-accent)' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
   }
   function pickerShellHtml(attr) {
     return '<div ' + attr + '>' +
@@ -426,7 +426,7 @@
           '</div>' +
         '</div>' +
         '<div style="margin:16px 0">' + pickerShellHtml('data-tabs') + '</div>' +
-        '<div data-msg style="min-height:16px;color:var(--gc-accent);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
+        '<div data-msg style="min-height:16px;color:var(--gc-accent-ink);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
         '<div data-body></div>' +
       '</div>' +
       '</div>';
@@ -459,7 +459,7 @@
       : '<button ' + opts.btnAttr + (opts.disabled ? ' disabled' : '') +
         ' style="flex:none;border:none;border-radius:11px;padding:8px 13px;font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:5px;cursor:' +
         (opts.disabled ? 'not-allowed' : 'pointer') + ';background:' + (opts.disabled ? 'var(--gc-field)' : 'var(--gc-accent)') +
-        ';color:' + (opts.disabled ? 'var(--gc-muted)' : '#fff') + '">' + coinLabel(opts.btnLabel) + '</button>';
+        ';color:' + (opts.disabled ? 'var(--gc-muted)' : 'var(--gc-on-accent)') + '">' + coinLabel(opts.btnLabel) + '</button>';
     return '<div style="display:flex;align-items:center;gap:11px;padding:10px 2px;border-bottom:1px solid var(--gc-row-line)">' +
       sw + '<div style="flex:1;min-width:0"><div style="font-weight:800;color:var(--gc-ink)">' + escapeHtml(opts.title) + '</div>' +
       '<div style="color:var(--gc-muted);font-size:12px;font-weight:600">' + escapeHtml(opts.sub || '') + '</div></div>' + btn + '</div>';
@@ -639,7 +639,7 @@
         '<div style="margin:16px 0 10px">' + pickerShellHtml('data-lbgames') + '</div>' +
         '<div data-boards style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px"></div>' +
         '<div data-scope style="display:flex;gap:8px;margin-bottom:12px"></div>' +
-        '<div data-msg style="min-height:16px;color:var(--gc-accent);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
+        '<div data-msg style="min-height:16px;color:var(--gc-accent-ink);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
         '<ol data-list style="list-style:none;margin:0;padding:0"></ol>' +
       '</div>' +
       '</div>';
@@ -652,7 +652,7 @@
   function lbSeg(label, attr, active) {
     return '<button ' + attr + ' style="padding:8px 13px;border-radius:11px;border:1px solid ' +
       (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
-      (active ? '#fff' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
+      (active ? 'var(--gc-on-accent)' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
   }
   // Games that have boards, in manifest order: [{ key: slug, name, boards: [LB_BOARDS idx] }].
   function lbGames() {
@@ -698,7 +698,7 @@
       const numCol = '<span style="font-family:Fredoka,sans-serif;font-weight:700;width:26px;font-size:16px;color:' +
         (rank === 1 ? '#e0a82e' : 'var(--gc-muted)') + '">' + rank + '</span>';
       const crown = rank === 1
-        ? '<span style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--gc-accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px"><i class="ti ti-crown"></i></span>'
+        ? '<span style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--gc-accent);display:flex;align-items:center;justify-content:center;color:var(--gc-on-accent);font-size:15px"><i class="ti ti-crown"></i></span>'
         : '';
       const youTag = isMe ? ' <span style="color:var(--gc-accent2);font-weight:700;font-size:12px">· that\'s you</span>' : '';
       const main = lbScope === 'global'
@@ -706,10 +706,10 @@
         : '<span style="font-family:Fredoka,sans-serif;font-weight:700;width:26px;font-size:15px;color:var(--gc-muted)">' + rank + '</span><span style="flex:1;color:var(--gc-muted)">' + (row.date ? escapeHtml(new Date(row.date).toLocaleDateString()) : '') + '</span>';
       const rowBg = isMe
         ? 'background:rgba(45,200,150,.13);border:1px solid var(--gc-accent2);border-radius:12px;margin-bottom:3px'
-        : (rank === 1 ? 'background:linear-gradient(90deg,rgba(125,42,232,.12),transparent);border-radius:12px;margin-bottom:3px' : 'border-bottom:1px solid var(--gc-row-line)');
+        : (rank === 1 ? 'background:linear-gradient(90deg,rgba(var(--gc-accent-rgb),.12),transparent);border-radius:12px;margin-bottom:3px' : 'border-bottom:1px solid var(--gc-row-line)');
       return '<li style="display:flex;align-items:center;gap:11px;padding:11px;' + rowBg + '">' +
         main + '<span style="font-family:Fredoka,sans-serif;font-weight:700;font-size:15px;color:' +
-        (isMe ? 'var(--gc-accent2)' : 'var(--gc-accent)') + '">' + escapeHtml(board.unit(row.score)) + '</span></li>';
+        (isMe ? 'var(--gc-accent2)' : 'var(--gc-accent-ink)') + '">' + escapeHtml(board.unit(row.score)) + '</span></li>';
     }).join('');
   }
   function onLbClick(e) {
@@ -842,8 +842,43 @@
     link('https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css', 'link[href*="tabler-icons"]');
     var st = document.createElement('style'); st.id = 'gc-css'; st.textContent = GC_TOKENS; document.head.appendChild(st);
   }
+  // ===== Per-game colours =====
+  // On a game's page, the Store, Leaderboards, Settings and the Home/Settings buttons
+  // keep the hub's layout but take that game's three catalog colours (`theme`):
+  // accent (buttons, borders, highlights), onAccent (text on accent) and ink (accent
+  // text on light panels). The hub, and any page whose game has no theme, keep the
+  // hub purple. A new game gets this by adding `theme` to its catalog entry.
+  function hexRgb(h) { return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(','); }
+  function pageGame(m) {
+    const dir = (p) => String(p || '').replace(/[^/]*$/, '');   // "/games/echo/index.html" -> "/games/echo/"
+    const here = dir(location.pathname);
+    if (here.indexOf('/games/') !== 0) return null;
+    return ((m && m.games) || []).find((g) => g.play && dir(g.play) === here) || null;
+  }
+  function themeCss(t) {
+    const rgb = hexRgb(t.accent);
+    return 'body{--gc-accent:' + t.accent + ';--gc-on-accent:' + t.onAccent + ';--gc-accent-ink:' + t.ink + ';--gc-accent-rgb:' + rgb + '}\n' +
+      // Dark panels: tinted edges and a soft glow in the game's colour; accent text is
+      // lightened so it stays readable on the dark panel.
+      'body[data-theme="dark"]{--gc-accent:' + t.accent + ';--gc-on-accent:' + t.onAccent + ';--gc-accent-rgb:' + rgb +
+      ';--gc-accent-ink:color-mix(in srgb,' + t.accent + ' 70%,#fff);--gc-line:rgba(' + rgb + ',.42);--gc-chip-line:rgba(' + rgb + ',.3)' +
+      ';--gc-chip:color-mix(in srgb,' + t.accent + ' 10%,#161c30);--gc-field:color-mix(in srgb,' + t.accent + ' 16%,#161c30)' +
+      ';--gc-field-ink:color-mix(in srgb,' + t.accent + ' 55%,#fff);--gc-row-line:rgba(' + rgb + ',.14)' +
+      ';--gc-shadow:0 0 0 1px rgba(' + rgb + ',.12),0 0 50px rgba(' + rgb + ',.22),0 10px 40px rgba(0,0,0,.55)}';
+  }
+  const HEX6 = /^#[0-9a-f]{6}$/i;
+  function applyGameTheme(m) {
+    const g = pageGame(m), t = g && g.theme;
+    if (!t || !HEX6.test(t.accent) || !HEX6.test(t.onAccent) || !HEX6.test(t.ink)) return null;
+    let st = document.getElementById('gc-game-theme');
+    if (!st) { st = document.createElement('style'); st.id = 'gc-game-theme'; document.head.appendChild(st); }
+    st.textContent = themeCss(t);
+    return g.slug;
+  }
+  global.GameCenter.pageGame = () => { const g = pageGame(CATALOG); return g ? g.slug : null; };
+
   function initChrome() {
-    loadCatalog();
+    loadCatalog().then(applyGameTheme);
     injectAssets();
     applyTheme();            // honor saved theme on every page (hub + games)
     injectHomeButton();
