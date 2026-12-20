@@ -38,17 +38,20 @@
       "name": "Don't Look Down",
       "cover": "/design/hub/dontlookdown-cover.png",
       "blurb": "An endless parkour game. One wrong look and it's all over.",
-      "chips": ["Endless", "Beat your best"],
+      "chips": ["Endless", "Shatter", "Shifting"],
       "playColor": "p2",
       "play": "/games/dont-look-down/dont_look_down.html",
       "leaderboards": [
-        { "board": "dont-look-down", "label": "Don't Look Down", "unit": "{n} m" }
+        { "board": "dont-look-down", "label": "Don't Look Down", "unit": "{n} m" },
+        { "board": "dont-look-down-shatter", "name": "Don't Look Down · Shatter", "label": "DLD · Shatter", "unit": "{n} m" },
+        { "board": "dont-look-down-moving", "name": "Don't Look Down · Shifting", "label": "DLD · Shifting", "unit": "{n} m" }
       ],
       "items": [
         { "key": "revive", "name": "Revive", "desc": "Get back up after a fall", "price": 25, "type": "revive" },
         { "key": "headstart", "name": "Head Start", "desc": "Begin a run +50m up", "price": 15, "type": "headstart" },
         { "key": "rocket_booster", "name": "Rocket Booster", "desc": "Begin a run +100m up", "price": 20, "type": "rocket_booster" },
-        { "key": "doubler", "name": "Star Doubler", "desc": "2× stars for one run", "price": 20, "type": "doubler" }
+        { "key": "doubler", "name": "Star Doubler", "desc": "2× stars for one run", "price": 20, "type": "doubler" },
+        { "key": "dld_triple_jump", "name": "Triple Jump", "desc": "A third jump in mid-air, every run, every mode", "price": 500, "permanent": true, "type": "dld_upgrade" }
       ],
       "avatars": [
         { "key": "dld-aqua", "name": "Aqua", "price": 0 },
