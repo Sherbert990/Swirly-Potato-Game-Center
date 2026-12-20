@@ -759,6 +759,43 @@
     try { localStorage.setItem(_prefKey(key), val); } catch (e) {}
   };
 
+  // ===== Shared sound: one AudioContext per page, unlocked by the first tap =====
+  // Browsers only let Web Audio start inside a user gesture, and Safari on iPad/iPhone
+  // only counts touchend/click/keydown (not pointerdown/touchstart). Each game used to
+  // create its own context lazily, often from the game loop, so the opening sounds were
+  // silent until a later tap happened to resume it. Now:
+  //   const a = GameCenter.audio();   // the page's shared context, or null (no Web Audio)
+  // and the first tap or key press anywhere on the page creates + unlocks it, before
+  // the game's own handler runs. It is resumed again when the page comes back from the
+  // background (iOS suspends or "interrupts" it there).
+  let _actx = null, _primed = false;
+  function audioCtx() {
+    if (_actx) return _actx;
+    const AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    try { _actx = new AC(); } catch (e) { _actx = null; }
+    return _actx;
+  }
+  function wakeAudio() {
+    if (!_actx || _actx.state === 'running' || _actx.state === 'closed') return;
+    try { const p = _actx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function unlockAudio() {
+    const a = audioCtx(); if (!a) return;
+    wakeAudio();
+    if (!_primed) {
+      // Older iOS only unlocks once a sound actually starts inside the gesture.
+      try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); _primed = true; } catch (e) {}
+    }
+  }
+  // Capture phase, so a game handler that stops propagation can't swallow the unlock.
+  ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (t) {
+    global.addEventListener(t, unlockAudio, { capture: true, passive: true });
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wakeAudio(); });
+  global.addEventListener('pageshow', wakeAudio);
+  global.GameCenter.audio = function () { const a = audioCtx(); wakeAudio(); return a; };
+
   // ===== Per-game helper: removes the wallet/score/skin boilerplate for new games =====
   //   const gc = GameCenter.game('my-game');
   //   gc.onWallet((u) => updateHud(u));   // fires now + after every purchase/score

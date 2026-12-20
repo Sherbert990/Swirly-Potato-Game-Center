@@ -26,7 +26,7 @@ const MANIFEST = { games: [
 ]};
 
 // Boot the SDK inside a fresh jsdom window with stubbed fetch (catalog + /api/me).
-async function boot(user) {
+async function boot(user, setup) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>',
     { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true });
   const { window } = dom;
@@ -37,6 +37,7 @@ async function boot(user) {
     if (u.includes('/api/me')) return { ok: !!user, status: user ? 200 : 401, json: async () => (user || {}) };
     return { ok: true, status: 200, json: async () => ({}) };
   };
+  if (setup) setup(window);
   const s = window.document.createElement('script');
   s.textContent = SDK;
   window.document.body.appendChild(s);       // runs the IIFE in the window context
@@ -178,5 +179,64 @@ describe('pickers scale past ~8 games', () => {
     lb.style.display = 'none';
     await w.GameCenter.openLeaderboards();
     assert.equal(lb.querySelector('[data-lbgame][aria-pressed="true"]').getAttribute('data-lbgame'), 'g9');
+  });
+});
+
+// A stand-in AudioContext that records what the SDK does with it. Like Safari, it
+// starts suspended and only runs once resume() is called.
+function fakeAudio(window) {
+  const log = { made: 0, resumes: 0, started: 0 };
+  window.AudioContext = class {
+    constructor() { log.made++; this.state = 'suspended'; this.destination = {}; }
+    resume() { log.resumes++; this.state = 'running'; return Promise.resolve(); }
+    createBuffer() { return {}; }
+    createBufferSource() { return { connect() {}, start() { log.started++; } }; }
+  };
+  return log;
+}
+
+describe('Shared sound unlock', () => {
+  test('audio() hands every caller the same context', async () => {
+    let log; const w = await boot(USER, (win) => { log = fakeAudio(win); });
+    const a = w.GameCenter.audio();
+    assert.ok(a);
+    assert.equal(w.GameCenter.audio(), a);
+    assert.equal(log.made, 1);
+  });
+
+  test('the first tap creates, resumes and primes the context', async () => {
+    let log; const w = await boot(USER, (win) => { log = fakeAudio(win); });
+    assert.equal(log.made, 0);                          // nothing until the player touches the page
+    w.dispatchEvent(new w.Event('touchend'));
+    assert.equal(log.made, 1);
+    assert.equal(log.resumes, 1);
+    assert.equal(log.started, 1);                       // silent one-sample buffer for older iOS
+    assert.equal(w.GameCenter.audio().state, 'running');
+    w.dispatchEvent(new w.Event('click'));
+    assert.equal(log.made, 1);
+    assert.equal(log.started, 1);                       // primed once only
+  });
+
+  test('a game handler that stops propagation cannot block the unlock', async () => {
+    let log; const w = await boot(USER, (win) => { log = fakeAudio(win); });
+    const btn = w.document.createElement('button');
+    w.document.body.appendChild(btn);
+    btn.addEventListener('click', (e) => e.stopPropagation());
+    btn.click();
+    assert.equal(log.resumes, 1);
+  });
+
+  test('coming back from the background resumes a suspended context', async () => {
+    let log; const w = await boot(USER, (win) => { log = fakeAudio(win); });
+    const a = w.GameCenter.audio();
+    a.state = 'interrupted';                            // what iOS does after a call or app switch
+    w.document.dispatchEvent(new w.Event('visibilitychange'));
+    assert.equal(a.state, 'running');
+  });
+
+  test('audio() is null without Web Audio, and taps do not throw', async () => {
+    const w = await boot(USER);
+    assert.equal(w.GameCenter.audio(), null);
+    w.dispatchEvent(new w.Event('touchend'));
   });
 });

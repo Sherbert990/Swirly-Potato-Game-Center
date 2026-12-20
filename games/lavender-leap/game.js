@@ -1770,13 +1770,13 @@ const music = (() => {
   }
   function ensure() {
     if (actx) return;
-    actx = new AC(); master = actx.createGain(); master.gain.value = 0.5;
+    actx = GameCenter.audio(); master = actx.createGain(); master.gain.value = 0.5;
     const comp = actx.createDynamicsCompressor(); master.connect(comp); comp.connect(actx.destination);
   }
   function apply() {
     const should = wantPlay && !muted && !document.hidden;
     if (should && !timer) {
-      ensure(); if (actx.state === "suspended") actx.resume();
+      ensure(); GameCenter.audio();   // shared context, unlocked on the first tap
       step = 0; nextTime = actx.currentTime + 0.08; timer = setInterval(tick, 25);
     } else if (!should && timer) {
       clearInterval(timer); timer = null;
