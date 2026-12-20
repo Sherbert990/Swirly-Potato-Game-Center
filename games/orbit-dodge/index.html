@@ -427,7 +427,9 @@
   let state = STATE.MENU;
 
   let playerAngle = -Math.PI/2, dir = 1;
-  const playerSpeed = 2.6;
+  // Orbit spin speed (rad/s): steady 2.6 through level 10, then creeps up to 3.3
+  // by level 30 — everything feels faster, and precision matters more.
+  function playerSpeed(){ return 2.6 + Math.min(0.7, Math.max(0, level - 10) * 0.035); }
   const trail = [];
 
   let rings = [], particles = [];
@@ -439,16 +441,23 @@
   const RINGS_PER_LEVEL = 6;
 
   // Level 1 is deliberately gentle: slow rings, wide gaps, lots of spacing.
-  // Infinity mode adds a time term past 25s so difficulty never fully plateaus.
+  // Levels 1-13 ramp quickly; 13-30 keep tightening at a slower rate (they used
+  // to flatline from level 13-21 on). Spinning gaps arrive at level 6 and spin
+  // faster each level. Infinity mode adds a time term past 25s so difficulty
+  // never fully plateaus.
   function ringSpeed(){
-    let s = Math.min(38 + (level-1)*9, 215);                                  // px/s
+    let s = level <= 13 ? 38 + (level-1)*9 : Math.min(146 + (level-13)*6, 248);   // px/s
     if (mode === 'infinity') s += Math.max(0, runTime - 25) * 1.2;
     return s;
   }
-  function spawnInterval(){ return Math.max(0.72, 2.2 - (level-1)*0.09); }     // seconds
+  function spawnInterval(){                                                      // seconds
+    return level <= 13 ? 2.2 - (level-1)*0.09 : Math.max(0.78, 1.12 - (level-13)*0.02);
+  }
+  // How fast a ring's gap rotates while it expands (rad/s); 0 before level 6.
+  function gapSpin(){ return level < 6 ? 0 : Math.min(0.8, 0.12 + (level-6)*0.035); }
   function gapHalfWidth(){
-    let g = Math.max(0.38, 1.02 - (level-1)*0.055);                           // radians
-    if (mode === 'infinity') g = Math.max(0.30, g - Math.max(0, runTime - 25) * 0.0022);
+    let g = level <= 13 ? 1.02 - (level-1)*0.055 : Math.max(0.24, 0.36 - (level-13)*0.007);   // radians
+    if (mode === 'infinity') g = Math.max(0.22, g - Math.max(0, runTime - 25) * 0.0022);
     if (hasUpgrade('steady')) g += 0.07;
     return g;
   }
@@ -483,19 +492,32 @@
     coinHud.textContent = coinsRun;
   }
 
-  let lastGap = null;
+  let lastGap = null, lastCross = 0;
   function spawnRing(){
     ringCount++;
     const skin = skinById(equippedSkinId());
-    // Force consecutive gaps at least ~50° apart — random alone can line several
-    // gaps up in one direction, which made early levels (esp. 3) trivially easy.
+    const spd = ringSpeed(), gh = gapHalfWidth();
+    const travel = Math.max(0, R - 6) / spd;     // seconds until this ring reaches the orbit
+    const cross = runTime + travel;
+    // Where the gap sits when it reaches the orbit. Force consecutive gaps at least
+    // ~50° apart — random alone can line several gaps up in one direction, which
+    // made early levels (esp. 3) trivially easy — but never further than the player
+    // can actually travel between the two rings (with 20% slack), so fast levels
+    // stay fair instead of serving impossible pairs.
     let gap;
     if (lastGap === null) gap = Math.random()*Math.PI*2;
-    else gap = (lastGap + 0.9 + Math.random()*(Math.PI*2 - 1.8)) % (Math.PI*2);
-    lastGap = gap;
+    else {
+      const maxOff = Math.min(Math.PI, playerSpeed() * Math.max(0, cross - lastCross) * 0.8 + gh);
+      const off = Math.min(0.9, maxOff) + Math.random() * Math.max(0, maxOff - 0.9);
+      gap = lastGap + (Math.random() < 0.5 ? -off : off);
+    }
+    gap = ((gap % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+    lastGap = gap; lastCross = cross;
+    // Spinning gaps: start the gap rotated back so it lands at `gap` on the orbit.
+    const spin = gapSpin() * (Math.random() < 0.5 ? -1 : 1);
     rings.push({
-      r:6, gap, gh:gapHalfWidth(),
-      spd:ringSpeed(), color:ringColorFor(skin, level, ringCount),
+      r:6, gap: gap - spin * travel, gh, spin,
+      spd, color:ringColorFor(skin, level, ringCount),
       scored:false, dead:0
     });
   }
@@ -638,7 +660,7 @@
 
   function renderLevels(){
     const grid = document.getElementById('lvl-grid');
-    const TOTAL = 40;                 // show every level at once (difficulty plateaus long before this)
+    const TOTAL = 40;                 // show every level at once (difficulty keeps ramping to 30, then holds)
     grid.innerHTML = '';
     for (let i=1;i<=TOTAL;i++){
       const b = document.createElement('button');
@@ -712,7 +734,7 @@
     if (state === STATE.PLAY){
       elapsed += dt; runTime += dt;
       if (mode === 'infinity') scoreEl.textContent = fmtTime(runTime);   // live stopwatch
-      playerAngle += dir * playerSpeed * dt;
+      playerAngle += dir * playerSpeed() * dt;
 
       const p = playerPos();
       trail.push({ x:p.x, y:p.y, life:1 });
@@ -725,6 +747,7 @@
       for (const ring of rings){
         const prev = ring.r;
         ring.r += ring.spd * dt * scale;
+        if (!ring.scored) ring.gap += ring.spin * dt * scale;
         if (!ring.scored && prev < R && ring.r >= R){
           ring.scored = true;
           if (angDist(playerAngle, ring.gap) <= ring.gh){
