@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "Single source of truth for every game. The backend (backend/seed.py) seeds Games/Avatars/StoreItems/ITEM_GAME from this; the SDK (shared/gamecenter.js) builds the Store catalog, tab order and leaderboard boards from it; the hub renders its cards from it. Adding a game = one entry here (+ the game files). Item/skin/upgrade `key`s must be globally unique. Leaderboard `unit` is a template: {n} = the score, {s} = 's' unless n===1.",
+  "_comment": "Single source of truth for every game. The backend (backend/seed.py) seeds Games/Avatars/StoreItems/ITEM_GAME from this; the SDK (shared/gamecenter.js) builds the Store catalog, tab order and leaderboard boards from it; the hub renders its cards from it. Adding a game = one entry here (+ the game files). Item/skin/upgrade `key`s must be globally unique. Leaderboard `unit` is a template: {n} = the score, {s} = 's' unless n===1. `theme` colours the Store, Leaderboards and Home/Settings buttons on that game's page: `accent` (buttons, borders, highlights), `onAccent` (text on accent, 4.5:1 or better), `ink` (accent-coloured text on light panels, 4.5:1 on white or better); scripts/check_catalog.py enforces both.",
   "games": [
     {
       "slug": "lavender-leap",
@@ -9,6 +9,7 @@
       "blurb": "A leveled parkour game with Time Trial, Freeplay and Hard Mode.",
       "chips": ["Time Trial", "Freeplay", "Hard Mode"],
       "playColor": "p1",
+      "theme": {"accent": "#7c3aed", "onAccent": "#ffffff", "ink": "#7c3aed"},
       "play": "/games/lavender-leap/index.html",
       "leaderboards": [
         { "board": "lavender-leap-time", "name": "Lavender Leap · Time Trial (2 min)", "label": "Lavender · Time Trial 2m", "unit": "{n} level{s}", "maxScore": 5000 },
@@ -40,6 +41,7 @@
       "blurb": "An endless parkour game. One wrong look and it's all over.",
       "chips": ["Endless", "Shatter", "Shifting"],
       "playColor": "p2",
+      "theme": {"accent": "#38bdf8", "onAccent": "#0b2531", "ink": "#247ca3"},
       "play": "/games/dont-look-down/dont_look_down.html",
       "leaderboards": [
         { "board": "dont-look-down", "label": "Don't Look Down", "unit": "{n} m" },
@@ -77,6 +79,7 @@
       "blurb": "See with sound. Send out a pulse, watch the cave flicker into view, then feel your way to the exit.",
       "chips": ["Collect & Escape", "Beat the Dark", "Coin Rush"],
       "playColor": "p3",
+      "theme": {"accent": "#5fe6ff", "onAccent": "#132e33", "ink": "#347e8c"},
       "play": "/games/echo/index.html",
       "leaderboards": [
         { "board": "echo", "label": "Echo", "unit": "cave {n}", "maxScore": 100000 },
@@ -111,6 +114,7 @@
       "blurb": "Draw the bow, judge the wind, and loose. Sixteen levels, each blowing harder than the last.",
       "chips": ["16 Levels", "Wind & Nerve"],
       "playColor": "p1",
+      "theme": {"accent": "#ecbe3c", "onAccent": "#2f260c", "ink": "#8d7123"},
       "play": "/games/archery-range/index.html",
       "leaderboards": [
         { "board": "archery-range", "label": "Archery Range", "unit": "{n} pts", "maxScore": 5000 },
@@ -146,6 +150,7 @@
       "blurb": "Cat vs dog rhythm fencing. Watch the arrows, wait for the beat, then repeat the phrase to score.",
       "chips": ["1 or 2 Players", "Fast Mode"],
       "playColor": "p2",
+      "theme": {"accent": "#ff9b3c", "onAccent": "#331f0c", "ink": "#a56426"},
       "play": "/games/fencing-riposte/index.html",
       "leaderboards": [
         { "board": "fencing-riposte", "label": "Riposte", "unit": "{n} rally", "maxScore": 5000 }
@@ -185,6 +190,7 @@
       "blurb": "Terraform dead rocks into living worlds, build out your solar systems, and grow a whole galaxy.",
       "chips": ["Idle Builder", "Terraform"],
       "playColor": "p3",
+      "theme": {"accent": "#f6b445", "onAccent": "#31240d", "ink": "#966d2a"},
       "play": "/games/genesis/index.html",
       "leaderboards": [
         { "board": "genesis", "label": "Genesis", "unit": "{n} world{s}", "maxScore": 100000 }
@@ -208,6 +214,7 @@
       "blurb": "Circle the core and thread each closing ring through its gap. One tap reverses your spin. Every level closes in faster.",
       "chips": ["Endless", "One-tap"],
       "playColor": "p2",
+      "theme": {"accent": "#6f61e5", "onAccent": "#ffffff", "ink": "#6f61e5"},
       "play": "/games/orbit-dodge/index.html",
       "leaderboards": [
         { "board": "orbit-dodge", "label": "Orbit Dodge", "unit": "{n} pts", "maxScore": 5000 },

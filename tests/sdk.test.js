@@ -240,3 +240,52 @@ describe('Shared sound unlock', () => {
     w.dispatchEvent(new w.Event('touchend'));
   });
 });
+
+describe('Per-game colours', () => {
+  const THEMED = { games: [
+    { slug: 'echo', name: 'Echo', play: '/games/echo/index.html',
+      theme: { accent: '#5fe6ff', onAccent: '#132e33', ink: '#347e8c' },
+      leaderboards: [{ board: 'echo', label: 'Echo', unit: '{n}' }] },
+    { slug: 'plain', name: 'Plain', play: '/games/plain/index.html',
+      leaderboards: [{ board: 'plain', label: 'Plain', unit: '{n}' }] },
+  ]};
+  async function bootAt(url) {
+    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>',
+      { url, runScripts: 'dangerously', pretendToBeVisual: true });
+    const { window } = dom;
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    window.fetch = async (u) => String(u).includes('/shared/catalog.json')
+      ? { ok: true, json: async () => THEMED }
+      : { ok: false, status: 401, json: async () => ({}) };
+    const s = window.document.createElement('script');
+    s.textContent = SDK;
+    window.document.body.appendChild(s);
+    await window.GameCenter.catalog();
+    await new Promise((r) => setTimeout(r, 0));   // let the theme apply after the catalog resolves
+    return window;
+  }
+
+  test("a game's page takes its catalog colours", async () => {
+    const w = await bootAt('http://localhost/games/echo/');
+    assert.equal(w.GameCenter.pageGame(), 'echo');
+    const css = w.document.getElementById('gc-game-theme').textContent;
+    assert.match(css, /--gc-accent:#5fe6ff/);
+    assert.match(css, /--gc-on-accent:#132e33/);
+    assert.match(css, /--gc-accent-ink:#347e8c/);
+    assert.match(css, /body\[data-theme="dark"\]\{[^}]*--gc-line:rgba\(95,230,255,/);
+  });
+
+  test('the hub and a game without a theme keep the hub colours', async () => {
+    const hub = await bootAt('http://localhost/');
+    assert.equal(hub.GameCenter.pageGame(), null);
+    assert.equal(hub.document.getElementById('gc-game-theme'), null);
+    const plain = await bootAt('http://localhost/games/plain/index.html');
+    assert.equal(plain.GameCenter.pageGame(), 'plain');
+    assert.equal(plain.document.getElementById('gc-game-theme'), null);
+  });
+
+  test('text on accent buttons uses the onAccent colour, never hard-coded white', () => {
+    assert.doesNotMatch(SDK, /color:#fff[;'"]/);
+    assert.doesNotMatch(SDK, /\? '#fff'/);
+  });
+});
