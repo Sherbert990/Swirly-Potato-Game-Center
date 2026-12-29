@@ -60,22 +60,6 @@
   .music-pick select option{background:var(--range-1);color:var(--cream)}
 
   /* ---------- MENU ---------- */
-  .menu-head{margin-top:2px}
-  .menu-head p{margin-top:8px;color:var(--muted);font-size:13px;letter-spacing:.02em;max-width:44ch}
-  .section-label{font-family:"Oswald",sans-serif;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:-4px}
-
-  .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .mode-card{
-    text-align:left;background:var(--range-1);border:1px solid var(--line);border-radius:14px;
-    padding:14px 15px;cursor:pointer;display:flex;flex-direction:column;gap:7px;
-    transition:border-color .18s,background .18s,transform .12s;color:var(--cream);
-  }
-  .mode-card:hover{transform:translateY(-1px);border-color:#3a5648}
-  .mode-card.active{border-color:var(--gold);background:linear-gradient(180deg,rgba(236,190,60,.10),rgba(236,190,60,.02))}
-  .mc-name{font-family:"Oswald",sans-serif;font-size:17px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-  .mode-card.active .mc-name{color:var(--gold)}
-  .mc-desc{font-size:12px;line-height:1.45;color:var(--muted)}
-
   .levels{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
   .level-btn{
     background:var(--range-1);border:1px solid var(--line);border-radius:12px;
@@ -90,11 +74,7 @@
   .lv-best{font-family:"Oswald",sans-serif;font-size:10px;letter-spacing:.08em;color:var(--gold-deep);min-height:12px}
 
   /* Bullseye Streak call-to-action */
-  .streak-cta{width:100%;text-align:left;background:linear-gradient(180deg,rgba(236,190,60,.14),rgba(236,190,60,.03));border:1px solid var(--gold-deep);border-radius:14px;padding:14px 16px;margin-bottom:6px;cursor:pointer;color:var(--cream);display:flex;flex-direction:column;gap:4px;transition:border-color .18s,transform .12s;font-family:inherit}
-  .streak-cta:hover{border-color:var(--gold);transform:translateY(-1px)}
-  .streak-cta .t{font-family:"Oswald",sans-serif;font-size:17px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
-  .streak-cta .d{font-size:12px;color:var(--muted);line-height:1.4}
-  .streak-cta .b{font-family:"Oswald",sans-serif;font-size:11px;letter-spacing:.08em;color:var(--gold-deep);min-height:13px}
+
 
   /* ---------- SHOP ---------- */
   .shop-tabs{align-self:center}
@@ -244,16 +224,9 @@
   .footer{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
 
   /* Cover intro (art-forward landing) */
-  #cover-intro{position:fixed;inset:0;z-index:200;background:var(--range-0);overflow:hidden}
-  #cover-intro.hidden{display:none}
-  #cover-intro .ca{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  #cover-intro .cs{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(14,24,19,.06) 32%,rgba(14,24,19,.95) 100%)}
-  #cover-intro .cc{position:absolute;left:50%;transform:translateX(-50%);bottom:0;z-index:2;width:100%;max-width:560px;padding:26px 22px max(30px,env(safe-area-inset-bottom));text-align:center}
-  #cover-intro .ct{color:var(--muted);font-size:14px;line-height:1.5;max-width:32ch;margin:0 auto 18px}
-  #cover-intro .cb{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-  #cover-intro .cbtn{font-family:"Oswald",sans-serif;font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;border-radius:999px;padding:14px 32px;cursor:pointer;border:none}
-  #cover-intro .cbtn.play{background:var(--gold);color:var(--range-0)}
-  #cover-intro .cbtn.store{background:rgba(236,229,212,.08);border:1px solid rgba(236,229,212,.25);color:var(--cream)}
+  /* This game's own parts of the shared start screen */
+  #startExtras{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-weight:700;font-size:14px;color:rgba(243,247,255,.8)}
+  #startExtras .link-btn{min-height:44px}
   /* Touch draw button: aim on the target, then hold this to draw & loose */
   #drawBtn{display:none;width:100%;max-width:360px;margin:8px auto 0;padding:16px;border-radius:14px;border:none;
     background:var(--gold);color:var(--range-0);font-family:"Oswald",sans-serif;font-weight:600;letter-spacing:.06em;
@@ -261,6 +234,8 @@
   #drawBtn.show{display:block}
   #drawBtn:active{filter:brightness(1.08)}
 
+  /* Narrow screens: keep Menu clear of the floating Home and Settings buttons */
+  @media (max-width:700px){ .app{padding-top:50px} .game-header{justify-content:flex-end} #toMenu{position:absolute;top:7px;left:100px;white-space:nowrap} }
   @media (max-width:430px){
     .levels{grid-template-columns:repeat(3,1fr)}
     .totals{gap:15px}
@@ -269,41 +244,22 @@
 </style>
 </head>
 <body>
-<div id="cover-intro">
-  <img class="ca" src="/design/hub/archery-cover.svg" alt="Archery Range">
-  <div class="cs"></div>
-  <div class="cc">
-    <div class="ct">Draw the bow, judge the wind, and loose. Fifty levels, each windier than the last.</div>
-    <div class="cb">
-      <button class="cbtn play" id="cover-play"><i class="ti ti-player-play"></i> Play</button>
-      <button class="cbtn store" id="cover-store"><i class="ti ti-shopping-bag"></i> Store</button>
-    </div>
-  </div>
+<!-- Start screen: built by /shared/startscreen.js; these are the parts only this game has -->
+<div id="startExtras" hidden>
+  <button class="link-btn" id="musicToggle" type="button">&#9834; Music: On</button>
+  <span id="streakBest"></span>
 </div>
 <div class="app">
 
-  <!-- ==================== MENU ==================== -->
-  <section id="menu" class="screen">
+  <!-- ==================== LEVEL SELECT ==================== -->
+  <section id="menu" class="screen hidden">
     <div class="topbar">
-      <div class="coins-pill" id="coinsMenu"><span class="gem">&#9670;</span> <b id="coinsMenuNum">0</b></div>
-      <div class="topbar-right">
-        <button class="link-btn" id="musicToggle">&#9834; Music: On</button>
-        <button class="link-btn" id="openShop">Shop &#9656;</button>
+      <div class="topbar-right" style="margin-left:auto">
+        <div class="coins-pill" id="coinsMenu"><span class="gem">&#9670;</span> <b id="coinsMenuNum">0</b></div>
+        <button class="link-btn" id="levelsBack" type="button">&#9666; Back</button>
       </div>
     </div>
-    <div class="menu-head">
-      <h1 class="title">Archery <span class="accent">Range</span></h1>
-      <p>Draw the bow, judge the wind, and loose. Your ring follows only your hand &mdash; the wind bends the arrow after you release. Each level blows harder than the last.</p>
-    </div>
-
-    <div class="section-label">Endless</div>
-    <button class="streak-cta" id="streakBtn">
-      <span class="t">&#127919; Bullseye Streak</span>
-      <span class="d">How many bullseyes can you land in a row? Every shot gets harder.</span>
-      <span class="b" id="streakBest"></span>
-    </button>
-
-    <div class="section-label">Select a level</div>
+    <h1 class="title" style="margin-top:44px">Pick a <span class="accent">level</span></h1>
     <div class="levels" id="levelGrid"></div>
   </section>
 
@@ -374,6 +330,7 @@
 </div>
 
 <script src="/shared/gamecenter.js"></script>
+<script src="/shared/startscreen.js"></script>
 <script>
 (() => {
   "use strict";
@@ -409,9 +366,8 @@
     toMenu: $('toMenu'), resetLevel: $('resetLevel'),
     coinsMenu: $('coinsMenu'), coinsMenuNum: $('coinsMenuNum'),
     coinsGame: $('coinsGame'), coinsGameNum: $('coinsGameNum'),
-    openShop: $('openShop'),
     powerTray: $('powerTray'), muteBtn: $('muteBtn'), musicToggle: $('musicToggle'),
-    streakBtn: $('streakBtn'), streakBest: $('streakBest'),
+    streakBest: $('streakBest'),
   };
   el.arrowsPerEnd.textContent = ARROWS_PER_END;
   // Handles for repurposing the HUD between Levels and Bullseye-Streak modes.
@@ -615,7 +571,7 @@
   function ensureMusic(){ if (musicSel !== 'none' && !muted && !musicOn) startMusic(); }
 
   // ---------- state ----------
-  let screen = 'menu';
+  let screen = 'start';
   let gameMode = 'levels';         // 'levels' (score per level) | 'streak' (endless bullseyes in a row)
   let level = 1;
   let P = levelParams(1);
@@ -960,6 +916,7 @@
     screen = name;
     menu.classList.toggle('hidden', name !== 'menu');
     game.classList.toggle('hidden', name !== 'game');
+    if (name === 'start'){ refreshMenu(); start.show(); } else start.hide();
     if (typeof applyArcheryTouch === 'function') applyArcheryTouch();
   }
   function startLevel(L){
@@ -1015,7 +972,7 @@
 
   function refreshMenu(){
     buildLevelGrid();
-    el.streakBest.textContent = bestStreak ? 'Your best: ' + bestStreak + ' in a row' : 'No streak yet — go for one!';
+    el.streakBest.textContent = bestStreak ? 'Best streak: ' + bestStreak + ' in a row' : '';
   }
 
   function buildLevelGrid(){
@@ -1163,13 +1120,25 @@
   });
 
   el.nextBtn.addEventListener('click', () => { if (gameMode === 'streak') startStreak(); else startLevel(level < MAX_LEVEL ? level + 1 : level); });
-  el.ovMenuBtn.addEventListener('click', () => { refreshMenu(); showScreen('menu'); });
-  el.toMenu.addEventListener('click', () => { refreshMenu(); showScreen('menu'); });
+  const start = GameCenter.startScreen({
+    slug: 'archery-range',
+    eyebrow: 'Wind and nerve',
+    tagline: 'Draw the bow, judge the wind, and loose. The wind bends the arrow after you let go.',
+    art: '/design/hub/archery-scene.svg',
+    modes: [
+      { id: 'levels', name: 'Levels', icon: 'ti-target-arrow', blurb: 'Fifty levels, each windier than the last.' },
+      { id: 'streak', name: 'Bullseye Streak', icon: 'ti-flame', blurb: 'How many bullseyes can you land in a row?' },
+    ],
+    extras: $('startExtras'),
+    onPlay: (id) => { if (id === 'streak') startStreak(); else openLevels(); },
+  });
+  function openLevels(){ refreshMenu(); showScreen('menu'); window.scrollTo(0, 0); }
+  // Leaving a level goes back to the level list; leaving a streak goes to the start screen.
+  function leaveGame(){ if (gameMode === 'streak') showScreen('start'); else openLevels(); }
+  el.ovMenuBtn.addEventListener('click', leaveGame);
+  el.toMenu.addEventListener('click', leaveGame);
+  $('levelsBack').addEventListener('click', () => showScreen('start'));
   el.resetLevel.addEventListener('click', () => { if (gameMode === 'streak') startStreak(); else startLevel(level); });
-  el.streakBtn.addEventListener('click', startStreak);
-  el.openShop.addEventListener('click', () => { if (window.GameCenter && GameCenter.openStore) GameCenter.openStore('archery-range'); });
-  document.getElementById('cover-play').addEventListener('click', () => document.getElementById('cover-intro').classList.add('hidden'));
-  document.getElementById('cover-store').addEventListener('click', () => { if (window.GameCenter && GameCenter.openStore) GameCenter.openStore('archery-range'); });
   el.muteBtn.addEventListener('click', () => {
     muted = !muted;
     if (muted) stopMusic(); else { audio(); ensureMusic(); }
@@ -1330,10 +1299,9 @@
 
   // ---------- boot ----------
   load();
-  refreshMenu();
   updateHUD();
   renderMusicToggle();
-  showScreen('menu');
+  showScreen('start');
   refreshWallet();
   // gc.onWallet keeps coins/power-ups fresh after shopping; swap the target skin live when equipped.
   addEventListener('gc:archeryskin', (e) => { selectedSkin = (e && e.detail) || 'classic'; });
