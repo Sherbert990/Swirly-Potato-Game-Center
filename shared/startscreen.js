@@ -34,7 +34,7 @@
   // source, and white text on it reads the same for every game. Colour comes from the
   // game's catalog theme through the SDK's --gc-accent tokens.
   const CSS = `
-  .gcs{--gcs-bg:#080b14;--gcs-ink:var(--gc-accent);position:fixed;inset:0;z-index:40;overflow:hidden auto;outline:none;-webkit-overflow-scrolling:touch;
+  .gcs{--gcs-bg:#080b14;--gcs-ink:var(--gc-accent);position:fixed;inset:0;z-index:90;overflow:hidden auto;overscroll-behavior:contain;outline:none;-webkit-overflow-scrolling:touch;
     background:var(--gcs-bg);color:#f3f7ff;font-family:Nunito,system-ui,sans-serif;text-align:left}
   @supports (color:color-mix(in srgb,red,blue)){.gcs{--gcs-bg:color-mix(in srgb,var(--gc-accent) 7%,#070a12);
     --gcs-ink:color-mix(in srgb,var(--gc-accent) 65%,#fff)}}   /* accent-coloured text and icons, readable on the dark stage */
