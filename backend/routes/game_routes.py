@@ -4,14 +4,15 @@ import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
 from ..db import get_db
 from ..models import (User, Game, Score, Avatar, StoreItem, UserAvatar, UserItem,
-                      Achievement, UserAchievement)
+                      Achievement, UserAchievement, GamePlay)
 from .. import auth, config
 from ..seed import SCORE_CAPS
-from ._common import public_user, get_game_or_404
+from ._common import public_user, get_game_or_404, level_for
 
 
 def _game_matches(achievement_game: str, slug: str) -> bool:
@@ -74,6 +75,25 @@ def _personal_rows(db: OrmSession, user_id: int, game_id: int) -> list[dict]:
              "date": r.created_at.isoformat()} for r in rows]
 
 
+def _record_play(db: OrmSession, user_id: int, game_id: int, now: datetime.datetime) -> None:
+    """Count a run. Call once its Score row is committed and before pruning: the first
+    count starts from the runs already saved (this one included), so players from before
+    this table keep their progress. Commits on its own, so it can never cost a score."""
+    def bump() -> int:
+        return (db.query(GamePlay).filter_by(user_id=user_id, game_id=game_id)
+                .update({GamePlay.plays: GamePlay.plays + 1, GamePlay.last_played_at: now},
+                        synchronize_session=False))
+    if not bump():
+        saved = db.query(func.count(Score.id)).filter_by(user_id=user_id, game_id=game_id).scalar()
+        db.add(GamePlay(user_id=user_id, game_id=game_id, plays=saved, last_played_at=now))
+    try:
+        db.commit()
+    except IntegrityError:   # a second tab added the row first
+        db.rollback()
+        bump()
+        db.commit()
+
+
 @router.post("/score")
 def submit_score(body: ScoreBody, user: User = Depends(auth.current_user), db: OrmSession = Depends(get_db)):
     game = get_game_or_404(db, body.game)
@@ -95,8 +115,9 @@ def submit_score(body: ScoreBody, user: User = Depends(auth.current_user), db: O
     db.add(row)
     user.coins += coins  # wallet credited server-side, never trusted from the client
     db.commit()
+    _record_play(db, user.id, game.id, now)
     db.refresh(user)
-    db.refresh(row)
+    row_id = row.id   # read now: the prune below may delete this very row
 
     # Bound the scores table: keep only this user's best N runs for this game.
     keep = [r.id for r in db.query(Score.id)
@@ -112,8 +133,33 @@ def submit_score(body: ScoreBody, user: User = Depends(auth.current_user), db: O
     # Returns the refreshed wallet + this game's personal board for the game-over screen.
     return {"wallet": public_user(db, user),
             "scores": _personal_rows(db, user.id, game.id),
-            "currentId": row.id,
+            "currentId": row_id,
             "unlocked": newly}
+
+
+@router.get("/home")
+def home(user: User = Depends(auth.current_user), db: OrmSession = Depends(get_db)):
+    """What the home screen shows about this player: each board they have played (most
+    recent first) and their level."""
+    boards = {}
+    for slug, best, runs, last in (
+            db.query(Game.slug, func.max(Score.score), func.count(Score.id), func.max(Score.created_at))
+            .join(Score, Score.game_id == Game.id)
+            .filter(Score.user_id == user.id).group_by(Game.slug).all()):
+        boards[slug] = {"board": slug, "best": best, "plays": runs, "last": last}
+    for slug, plays, last in (
+            db.query(Game.slug, GamePlay.plays, GamePlay.last_played_at)
+            .join(GamePlay, GamePlay.game_id == Game.id)
+            .filter(GamePlay.user_id == user.id).all()):
+        if slug in boards:
+            boards[slug].update(plays=plays, last=last)
+    rows = sorted(boards.values(), key=lambda b: b["last"], reverse=True)
+    medals = db.query(func.count()).select_from(UserAchievement).filter_by(user_id=user.id).scalar()
+    return {
+        "boards": [{"board": b["board"], "best": b["best"], "plays": b["plays"],
+                    "lastPlayed": b["last"].isoformat() + "Z"} for b in rows],   # stored as naive UTC
+        "level": level_for(sum(b["plays"] for b in rows), medals),
+    }
 
 
 @router.get("/leaderboard/personal")

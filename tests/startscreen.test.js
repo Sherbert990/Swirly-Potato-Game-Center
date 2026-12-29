@@ -55,6 +55,28 @@ describe('shared start screen', () => {
     assert.deepEqual(played, [['b', true]]);
   });
 
+  test('#mode= links start a mode straight away, once', async () => {
+    const at = async (hash, cfg) => {
+      const b = await boot(cfg);
+      b.window.location.hash = hash;
+      if (cfg && cfg.last) b.window.GameCenter.setPref('startMode:echo', cfg.last);
+      b.start.show();
+      await new Promise((r) => setTimeout(r, 5));
+      return b;
+    };
+    const b = await at('#mode=Mode%20B');
+    assert.deepEqual(b.played, [['b', true]]);
+    assert.equal(b.window.location.hash, '');                       // a reload shows the start screen again
+    b.start.show();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(b.played.length, 1);
+    assert.deepEqual((await at('#mode=last', { last: 'b' })).played, [['b', true]]);
+    assert.deepEqual((await at('#mode=last', { modes: [] })).played, [[null, true]]);   // Genesis: just Play
+    const bad = await at('#mode=%E0%A4%A');                         // unknown or broken: just show the screen
+    assert.deepEqual(bad.played, []);
+    assert.equal(bad.start.el.hidden, false);
+  });
+
   test('Play starts the first mode for a new player, then the last one played', async () => {
     const { start, played, $ } = await boot();
     start.show();
@@ -128,8 +150,9 @@ describe('games on the shared start screen', () => {
         assert.ok(read('sw.js').includes(art), `${art} is not available offline`);
       }
       // The hub card's chips and the start screen's mode buttons name the same modes.
-      // (Genesis has no modes, so its chips just describe it.)
-      if (/\bmodes: ?\[/.test(html)) for (const chip of g.chips) assert.match(html, new RegExp(`name: ?['"]${chip}\\b`), `no mode button for "${chip}"`);
+      // (`chipsAreModes: false` in the catalog: the game has no modes, its chips just describe it.)
+      assert.equal(/\bmodes ?:/.test(html), g.chipsAreModes !== false, 'chipsAreModes does not match the game');
+      if (g.chipsAreModes !== false) for (const chip of g.chips) assert.match(html, new RegExp(`name: ?['"]${chip}\\b`), `no mode button for "${chip}"`);
     });
   }
   test('works offline: startscreen.js is in the service worker shell', () => {

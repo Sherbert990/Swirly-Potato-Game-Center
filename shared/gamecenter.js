@@ -69,6 +69,7 @@
     login: (body) => request('/api/login', 'POST', body),                // {username,password}
     logout: () => request('/api/logout', 'POST', {}),
     me: () => request('/api/me', 'GET'),
+    home: () => request('/api/home', 'GET'),                             // {boards:[{board,best,plays,lastPlayed}], level}
     setProfile: (body) => request('/api/profile', 'POST', body),         // {username?,avatar?,showName?}
 
     // gameplay / economy (game = slug string)

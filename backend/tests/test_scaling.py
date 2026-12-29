@@ -43,6 +43,9 @@ def test_scores_table_bounded_per_user_per_game(client, monkeypatch):
     rows = client.get("/api/leaderboard/personal?game=echo").json()
     assert len(rows) == 3                         # pruned to the best N
     assert [r["score"] for r in rows] == [50, 40, 30]
+    # A run too low to be kept is still accepted (this used to be a server error).
+    assert client.post("/api/score", json={"game": "echo", "score": 1, "coins": 2}).status_code == 200
+    assert client.get("/api/me").json()["coins"] == 2
 
 
 def test_seed_upserts_existing_rows(db_session):

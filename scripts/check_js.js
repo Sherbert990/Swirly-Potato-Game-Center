@@ -14,7 +14,7 @@ const REPO = path.resolve(__dirname, '..');
 const targets = [];
 
 // Standalone JS files.
-for (const rel of ['shared/gamecenter.js', 'shared/crisp.js', 'shared/startscreen.js', 'games/lavender-leap/game.js']) {
+for (const rel of ['shared/gamecenter.js', 'shared/crisp.js', 'shared/startscreen.js', 'shared/home.js', 'games/lavender-leap/game.js']) {
   if (fs.existsSync(path.join(REPO, rel))) targets.push({ rel, kind: 'js' });
 }
 // HTML files with inline scripts: the hub + every file under games/.

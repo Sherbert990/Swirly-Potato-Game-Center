@@ -138,25 +138,21 @@ Auth · Hub · Game intro screens · Store · Leaderboards (per game, Personal/G
 **Brand: "The Stickmen Hub"** (renamed from Swirly Potato Game Center). Hand-drawn
 stickman motif throughout. Desktop/tablet/web layout (no phone-specific mockups).
 
-**Locked hub design** — reference prototype + assets in `design/hub/`
-(`hub-preview.html` + PNGs). Composition:
-- **Top bar** (recreated in themeable HTML/CSS, matches Option H): waving-stickman
-  "The Stickmen Hub" logo (left); coin balance pill, profile avatar + level, Store,
-  Leaderboards, Log out, and a **light/dark toggle** (right). Recolors with theme.
-- **Background:** a full-bleed illustrated **blue-sky scenery plate** (signpost,
-  castle, tightrope walker, mountains, floating platforms, doodle stickmen) — a
-  dedicated UI-free asset (`design/hub/background.png`). Dark mode dims it via scrim.
-- **Game cards** (prominent, center): each = illustrated cover + title + one-line
-  description + Play. Lavender Leap shows Time Trial / Freeplay / Hard Mode chips;
-  Don't Look Down shows Endless / Beat-your-best. Covers are fixed art assets
-  (`lavender-cover.png`, `dontlookdown-cover.png`) — identical in light & dark.
-- **Journey strip** (bottom): the illustrated "Play games → Earn coins → Climb
-  leaderboards → Become a legend" path + streak (`journey-strip.png`, from Option I).
-- **Light/dark toggle:** recolors top bar, cards, panels, and dims the background;
-  the illustrated art (covers, journey) stays the same image in both themes.
-
-**Game intro screens** (on first click, per Option 7/8): title + description +
-big Play. Lavender Leap = the three mode buttons; Don't Look Down = endless parkour.
+**Home screen** (built 2026-12, plan step 4). Light mode is storybook paper with ink
+outlines; dark mode is the same layout in neon glass. Panels are solid, never blurred,
+so older iPads stay smooth. `index.html` holds the shell and styles; `shared/home.js`
+draws everything below from `catalog.json` + `GET /api/home`:
+- **Top bar**, five things: logo, coins, Store, Leaderboards, you. Everything else
+  (Profile, Achievements, Share, dark/light, Music, Settings, Log out) is in your menu.
+- **Featured game**: changes every visit and says why (never tried, not played for a
+  week, or next in line). Mode buttons link to `<game>#mode=<name>` and start that mode.
+- **All games**: one row you swipe. Catalog `scene` is the picture (no lettering in it)
+  and `tag` the sticker.
+- **Bottom row**: "How it works" until the first score, then "Recently played" with
+  Resume (`#mode=last`), and your level. Level comes from the server: 10 XP a run,
+  50 XP an achievement.
+- **Phone**: its own layout, with the featured game's Play fixed under the thumb.
+- **Background:** `design/hub/background.png`, dimmed in dark mode.
 
 Mobile-responsive (column stacks under ~780px). The hub `games` list is still
 driven by the `games` table (§5); the cards above are the rendering of it.

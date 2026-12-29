@@ -23,7 +23,10 @@
  *   start.show({ resume: () => resumeGame() });   // a paused run: adds "Back to game" above the modes
  *
  * Tapping a mode button starts that mode. Play starts the mode played last (the first
- * one for a new player). With no modes, or just one, only Play is shown.
+ * * one for a new player). With no modes, or just one, only Play is shown.
+ *
+ * Links can skip this screen: <game page>#mode=Hard%20Mode starts that mode (an id, or the
+ * start of a mode's name) and #mode=last does what Play does. The home screen uses both.
  */
 (function (global) {
   'use strict';
@@ -212,6 +215,17 @@
       api.hide();
       cfg.onPlay(id);
     }
+    // "#mode=" in the address: start that mode straight away, the first time we are shown.
+    function linkedMode() {
+      const m = /^#mode=(.+)$/.exec(location.hash);
+      if (!m) return undefined;
+      history.replaceState(null, '', location.pathname + location.search);   // so a reload shows this screen
+      let want = m[1];
+      try { want = decodeURIComponent(want); } catch (e) {}
+      if (want === 'last') return lastMode();
+      const hit = modes.find((x) => x.id === want) || modes.find((x) => x.name.startsWith(want));
+      return hit && hit.id;
+    }
     function paintMode() {
       const m = modes.length > 1 && modes.find((x) => x.id === lastMode());
       playMode.textContent = m ? m.name : '';
@@ -235,6 +249,8 @@
         resume = (opts && opts.resume) || null;
         back.hidden = !resume;
         paintMode(); root.hidden = false; root.scrollTop = 0; root.focus({ preventScroll: true });
+        const jump = linkedMode();
+        if (jump !== undefined) setTimeout(() => play(jump), 0);   // after the game has finished setting up
       },
       hide() { root.hidden = true; },
     };
