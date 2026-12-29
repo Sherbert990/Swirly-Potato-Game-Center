@@ -139,11 +139,11 @@ describe("Don't Look Down — dont_look_down.html", () => {
     assert.match(html, /var\(--gc-accent\)/);
   });
 
-  test('has the art-forward intro shell with the cover art', () => {
-    assert.match(html, /id="startScreen"/);
-    assert.match(html, /class="introArt"[^>]*src="\/design\/hub\/dontlookdown-cover\.png"/);
-    assert.match(html, /id="startBalance"/);
-    assert.match(html, /id="leaderboardBtn"[^>]*aria-label="Leaderboards"/);
+  test('uses the shared start screen, keeping its own boosts and profile options', () => {
+    assert.match(html, /GameCenter\.startScreen\(/);
+    for (const id of ['useHeadStart', 'useRocket', 'useDoubler', 'musicChk', 'profileBtn', 'logoutBtn']) {
+      assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
+    }
   });
 
   test('coins use the coin glyph in chrome; jump pad uses a Tabler icon', () => {
@@ -190,9 +190,5 @@ describe("Don't Look Down — dont_look_down.html", () => {
 
   test('profile screen sits on the shared panel-card pattern', () => {
     assert.match(html, /id="profileScreen"[\s\S]*?class="panelCard"/);
-  });
-
-  test('the menu Leaderboards entry opens the shared SDK leaderboards', () => {
-    assert.match(html, /getElementById\('leaderboardBtn'\)\.onclick = \(\) => GameCenter\.openLeaderboards\(\)/);
   });
 });

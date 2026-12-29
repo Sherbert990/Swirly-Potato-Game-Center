@@ -15,7 +15,7 @@ const SDK = read('shared/gamecenter.js');
 const START = read('shared/startscreen.js');
 const catalog = JSON.parse(read('shared/catalog.json'));
 
-const MOVED = ['echo'];
+const MOVED = ['echo', 'dont-look-down'];
 
 const MODES = [{ id: 'a', name: 'Mode <A>', blurb: 'first' }, { id: 'b', name: 'Mode B' }];
 
@@ -75,6 +75,17 @@ describe('shared start screen', () => {
     assert.deepEqual(played, [[null, true]]);
   });
 
+  test('Store and Scores open the shared overlays on this game', async () => {
+    const { window, start, $ } = await boot();
+    start.show();
+    $('[aria-label="Store"]').click();
+    $('[aria-label="Leaderboards"]').click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(window.document.getElementById('gc-store').style.display, 'block');
+    assert.equal(window.document.getElementById('gc-lb').style.display, 'block');
+    assert.equal(window.document.querySelector('#gc-lb [data-lbgame][aria-pressed]').getAttribute('data-lbgame'), 'echo');
+  });
+
   test("the game's own options are shown, and keys pressed here don't reach the game", async () => {
     const { window, start, $ } = await boot();
     const x = window.document.createElement('div'); x.hidden = true; x.id = 'mine';
@@ -95,9 +106,14 @@ describe('games on the shared start screen', () => {
       const html = read(g.play.replace(/^\//, ''));
       assert.match(html, /<script src="\/shared\/gamecenter\.js"><\/script>\s*<script src="\/shared\/startscreen\.js"><\/script>/);
       assert.match(html, new RegExp(`GameCenter\\.startScreen\\(\\{\\s*slug: '${slug}'`));
-      assert.doesNotMatch(html, /id="(intro|cover-intro|introPlay)"/, 'old start screen left behind');
+      assert.doesNotMatch(html, /id="(intro|cover-intro|introPlay|startScreen)"/, 'old start screen left behind');
+      const art = (html.match(/\bart: '([^']+)'/) || [])[1];
+      if (art) {
+        assert.ok(fs.existsSync(path.join(ROOT, art)), `missing ${art}`);
+        assert.ok(read('sw.js').includes(art), `${art} is not available offline`);
+      }
       // The hub card's chips and the start screen's mode buttons name the same modes.
-      for (const chip of g.chips) assert.ok(html.includes(`name:'${chip}'`), `no mode button for "${chip}"`);
+      for (const chip of g.chips) assert.ok(html.includes(`name:'${chip}'`) || html.includes(`name: '${chip}'`), `no mode button for "${chip}"`);
     });
   }
   test('works offline: startscreen.js is in the service worker shell', () => {

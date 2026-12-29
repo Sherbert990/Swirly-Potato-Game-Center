@@ -94,33 +94,13 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
 #reviveBtn { background: var(--gc-accent2); color: #fff; }
 #reviveBtn:hover { filter: brightness(1.06); }
 
-/* ===== Art-forward intro shell — cover art is the hero (only the image differs
-   per game). Home + Settings (top-left) come from the SDK's floating buttons. ===== */
-#startScreen { position: absolute; inset: 0; z-index: 10; display: none; background: var(--gc-ink); }
-.introArt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.introScrim { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(10,8,24,0.04) 34%, rgba(10,8,24,0.86) 100%); }
-.introChrome { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 10px; }
-.introCoin { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 20px; background: rgba(255,255,255,0.18); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.28); color: #fff; font-family: Fredoka, sans-serif; font-weight: 600; }
-.introCoin i { color: #ffd479; }
-.introTrophy { width: 42px; height: 42px; border-radius: 20px; background: rgba(255,255,255,0.18); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.28); color: #fff; font-size: 18px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.introTrophy:hover { background: rgba(255,255,255,0.3); }
-.introCopy { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 600px; z-index: 2; padding: 26px 24px max(26px, env(safe-area-inset-bottom)); color: #fff; }
-.introEyebrow { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: #ead9ff; margin-bottom: 4px; }
-.introTitle { font-family: Fredoka, sans-serif; font-size: clamp(2rem, 7vw, 3rem); font-weight: 700; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,0.45); margin-bottom: 6px; }
-.introTagline { color: rgba(255,255,255,0.9); font-weight: 700; font-size: 1rem; margin-bottom: 14px; }
-.modeTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-.modeTab { background: rgba(255,255,255,0.14); backdrop-filter: blur(4px); color: #fff; border: 1px solid rgba(255,255,255,0.28); border-radius: 11px; padding: 8px 14px; font-family: Fredoka, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.modeTab.sel { background: var(--gc-accent); border-color: var(--gc-accent); color: var(--gc-on-accent, #fff); }
-.modeHint { color: rgba(255,255,255,0.85); font-size: 13px; font-weight: 600; margin-bottom: 10px; min-height: 1.2em; }
-.introToggles { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
-.introToggles .toggleRow { color: #fff; background: rgba(255,255,255,0.14); backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); border-radius: 11px; padding: 8px 12px; margin: 0; max-width: 360px; }
-.introActions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.introActions .gBtn { margin-top: 0; }
-.introActions .gBtn.secondary { background: rgba(255,255,255,0.18); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.28); color: #fff; }
-.introActions .gBtn.secondary:hover { background: rgba(255,255,255,0.3); }
-.introLinks { display: flex; gap: 16px; margin-top: 8px; }
-.introLinks .linkBtn { color: rgba(255,255,255,0.82); margin-top: 0; }
-.introLinks .linkBtn:hover { color: #fff; }
+/* ===== This game's own options, shown inside the shared start screen (always dark) ===== */
+#startExtras { font-weight: 700; font-size: 14px; color: rgba(243,247,255,0.78); }
+#startExtras .boosts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+#startExtras .toggleRow { margin: 0; max-width: none; min-height: 44px; padding: 6px 12px; line-height: 1.2; color: #f3f7ff; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; }
+#startExtras .toggleRow small { display: block; font-size: 12px; color: rgba(243,247,255,0.72); }
+#startExtras .toggleRow.off { opacity: 0.6; }
+#startExtras .linkBtn { color: #f3f7ff; text-decoration: underline; text-underline-offset: 3px; margin: 0 0 0 12px; min-height: 44px; }
 </style>
 </head>
 <body>
@@ -144,42 +124,6 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
       <div class="topBtns">
         <button class="gBtn secondary" id="profileCancel">Back</button>
         <button class="gBtn" id="profileSave">Save</button>
-      </div>
-    </div>
-  </div>
-  <!-- Art-forward intro. Login lives once at the hub (shared SDK auth); if the
-       player isn't signed in, the boot gate sends them to the hub. -->
-  <div id="startScreen" style="display:none">
-    <img class="introArt" src="/design/hub/dontlookdown-cover.png" alt="Don't Look Down cover art">
-    <div class="introScrim"></div>
-    <div class="introChrome">
-      <span class="introCoin"><i class="ti ti-coin" aria-hidden="true"></i> <span id="startBalance">0</span></span>
-      <button class="introTrophy" id="leaderboardBtn" type="button" aria-label="Leaderboards"><i class="ti ti-trophy" aria-hidden="true"></i></button>
-    </div>
-    <div class="introCopy">
-      <p class="introEyebrow">Endless Climb</p>
-      <h1 class="introTitle">Don't Look Down</h1>
-      <p class="introTagline" id="startUser">Climbing as —</p>
-      <div class="modeTabs" id="modeTabs" role="radiogroup" aria-label="Mode">
-        <button type="button" class="modeTab sel" data-mode="classic" role="radio"><i class="ti ti-stairs-up" aria-hidden="true"></i> Classic</button>
-        <button type="button" class="modeTab" data-mode="shatter" role="radio"><i class="ti ti-diamond-off" aria-hidden="true"></i> Shatter</button>
-        <button type="button" class="modeTab" data-mode="moving" role="radio"><i class="ti ti-arrows-move-horizontal" aria-hidden="true"></i> Shifting</button>
-      </div>
-      <p class="modeHint" id="modeHint"></p>
-      <div class="introToggles">
-        <label class="toggleRow" id="hsRow"><input type="checkbox" id="useHeadStart"><span>Head Start (+50m) — <b id="hsCount">0</b> owned</span></label>
-        <label class="toggleRow" id="rkRow"><input type="checkbox" id="useRocket"><span>Rocket Booster (+100m) — <b id="rkCount">0</b> owned</span></label>
-        <label class="toggleRow" id="dbRow"><input type="checkbox" id="useDoubler"><span>Star Doubler (2× stars) — <b id="dbCount">0</b> owned</span></label>
-        <div class="toggleRow" id="tjRow"><i class="ti ti-arrow-bar-to-up" aria-hidden="true"></i><span id="tjText">Double jump</span></div>
-        <label class="toggleRow" id="musicRow"><input type="checkbox" id="musicChk"><span>&#9834; Music</span></label>
-      </div>
-      <div class="introActions">
-        <button class="gBtn" id="startBtn"><i class="ti ti-player-play" aria-hidden="true"></i> Play</button>
-        <button class="gBtn secondary" id="storeBtn"><i class="ti ti-shopping-bag" aria-hidden="true"></i> Store</button>
-      </div>
-      <div class="introLinks">
-        <button class="linkBtn" id="profileBtn">Profile</button>
-        <button class="linkBtn" id="logoutBtn">Log out</button>
       </div>
     </div>
   </div>
@@ -211,11 +155,24 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
     </div>
   </div>
 </div>
+<!-- Start screen: built by /shared/startscreen.js; these are the options only this game has.
+     Login lives once at the hub: if the player isn't signed in, the boot gate sends them there. -->
+<div id="startExtras" hidden>
+  <div class="boosts">
+    <label class="toggleRow" id="hsRow"><input type="checkbox" id="useHeadStart"><span>Head Start +50m<small><b id="hsCount">0</b> owned</small></span></label>
+    <label class="toggleRow" id="rkRow"><input type="checkbox" id="useRocket"><span>Rocket +100m<small><b id="rkCount">0</b> owned</small></span></label>
+    <label class="toggleRow" id="dbRow"><input type="checkbox" id="useDoubler"><span>2× stars<small><b id="dbCount">0</b> owned</small></span></label>
+    <label class="toggleRow" id="musicRow"><input type="checkbox" id="musicChk"><span>Music</span></label>
+  </div>
+  <div id="tjText">Double jump</div>
+  <div><span id="startUser"></span><button class="linkBtn" id="profileBtn" type="button">Profile</button><button class="linkBtn" id="logoutBtn" type="button">Log out</button></div>
+</div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
   <button id="jumpPad"><i class="ti ti-arrow-up" aria-hidden="true"></i>Jump</button>
 </div>
 <script src="/shared/gamecenter.js"></script>
+<script src="/shared/startscreen.js"></script>
 <script src="/shared/crisp.js"></script>
 <script>
 const canvas = document.getElementById('gameCanvas');
@@ -231,12 +188,11 @@ const CRUMBLE_FRAMES = 42; // frames a crumbling platform lasts after first touc
 // Modes: Classic (mixed platforms), Shatter (every pad breaks after one landing),
 // Shifting (every pad moves, fast). Each mode has its own leaderboard board.
 const MODES = {
-  classic: { board: 'dont-look-down',         hint: 'The classic climb: a mix of solid, moving and crumbling pads.' },
-  shatter: { board: 'dont-look-down-shatter', hint: 'Every pad shatters right after you land on it. Keep moving up!' },
-  moving:  { board: 'dont-look-down-moving',  hint: 'Every pad slides around, and fast. Time your jumps.' },
+  classic: { board: 'dont-look-down',         name: 'Classic',  icon: 'ti-stairs-up', blurb: 'A mix of solid, moving and crumbling pads.' },
+  shatter: { board: 'dont-look-down-shatter', name: 'Shatter',  icon: 'ti-diamond-off', blurb: 'Every pad breaks right after you land on it.' },
+  moving:  { board: 'dont-look-down-moving',  name: 'Shifting', icon: 'ti-arrows-move-horizontal', blurb: 'Every pad slides around, and fast.' },
 };
 let currentMode = 'classic';
-try { const m = localStorage.getItem('dldMode'); if (MODES[m]) currentMode = m; } catch (e) {}
 // Mid-air jumps after leaving the ground: 1 = double jump (default), 2 = triple
 // jump (the expensive "Triple Jump" store upgrade).
 // The board for the run in play (falls back to the picked mode before any run).
@@ -830,9 +786,10 @@ async function api(path, body) {
 }
 
 // ---- Screen helpers ----
-const screens = ['profileScreen', 'startScreen', 'gameOverScreen', 'leaderboardScreen'];
+const screens = ['profileScreen', 'gameOverScreen', 'leaderboardScreen'];
 function showScreen(id) {
   screens.forEach(s => document.getElementById(s).style.display = (s === id ? 'flex' : 'none'));
+  if (id === 'startScreen') start.show(); else start.hide();
   document.getElementById('gameButtons').style.display = id ? 'none' : 'flex';
 }
 
@@ -906,7 +863,6 @@ function enterStartScreen() {
 
 function refreshStartScreen() {
   const u = currentUser || {};
-  document.getElementById('startBalance').textContent = `${u.stars || 0}`;
   const hs = u.headStarts || 0, db = u.doublers || 0, rk = u.rockets || 0;
   document.getElementById('hsCount').textContent = hs;
   document.getElementById('dbCount').textContent = db;
@@ -921,23 +877,7 @@ function refreshStartScreen() {
   document.getElementById('tjText').innerHTML = u.tripleJump
     ? 'Triple Jump unlocked'
     : 'Double jump · Triple Jump in the Store (<i class="ti ti-coin" aria-hidden="true"></i> 500)';
-  renderModeTabs();
 }
-
-function renderModeTabs() {
-  document.querySelectorAll('#modeTabs .modeTab').forEach(b => {
-    const on = b.dataset.mode === currentMode;
-    b.classList.toggle('sel', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
-  });
-  document.getElementById('modeHint').textContent = MODES[currentMode].hint;
-}
-document.querySelectorAll('#modeTabs .modeTab').forEach(b => {
-  b.onclick = () => {
-    currentMode = b.dataset.mode;
-    try { localStorage.setItem('dldMode', currentMode); } catch (e) {}
-    renderModeTabs();
-  };
-});
 
 // Login/signup live once at the hub (the shared SDK auth). This game has no
 // bespoke auth screen — the boot gate redirects to the hub when not signed in.
@@ -975,14 +915,24 @@ async function doLogout() {
 document.getElementById('gameProfileBtn').onclick = () => { if (game) game.alive = false; openProfile(); };
 document.getElementById('gameLogoutBtn').onclick = () => { if (game) game.alive = false; doLogout(); };
 
-// The game-over recap keeps its own quick board; the menu "Leaderboards" entry
-// (trophy) opens the one shared full-screen leaderboards (every game + mode).
+// The game-over recap keeps its own quick board; "Scores" on the start screen
+// opens the one shared full-screen leaderboards (every game + mode).
 wireTabs(document.getElementById('goTabs'), document.getElementById('scoreHistory'), () => lastRun);
 
-document.getElementById('leaderboardBtn').onclick = () => GameCenter.openLeaderboards();
 document.getElementById('lbBack').onclick = () => enterStartScreen();
 
-document.getElementById('startBtn').onclick = async () => {
+const start = GameCenter.startScreen({
+  slug: 'dont-look-down',
+  eyebrow: 'Endless climb',
+  tagline: "Climb as high as you can. One wrong look and it's all over.",
+  art: '/design/hub/dontlookdown-scene.png',
+  prefKey: 'dldMode',
+  modes: Object.keys(MODES).map(id => ({ id, ...MODES[id] })),
+  extras: document.getElementById('startExtras'),
+  onPlay: startRun,
+});
+async function startRun(mode) {
+  currentMode = mode;
   const u = currentUser || {};
   const useHs = document.getElementById('useHeadStart').checked && (u.headStarts || 0) > 0;
   const useRk = document.getElementById('useRocket').checked && (u.rockets || 0) > 0;
@@ -992,7 +942,7 @@ document.getElementById('startBtn').onclick = async () => {
   if (useDb) { const r = await api('/api/use', { item: 'doubler' }); if (r.ok) currentUser = r.data; }
   initGame({ headStart: useHs, rocket: useRk, doubler: useDb, mode: currentMode });
   showScreen('');
-};
+}
 document.getElementById('restartBtn').onclick = () => enterStartScreen();
 
 document.getElementById('reviveBtn').onclick = async () => {
@@ -1005,7 +955,6 @@ document.getElementById('reviveBtn').onclick = async () => {
 
 // ---- Store ----
 // Power-ups and premium skins live in the one shared store (a tab per game).
-document.getElementById('storeBtn').onclick = () => GameCenter.openStore('dont-look-down');
 
 // Shared wallet via the GameCenter helper. DLD keeps its api() translation adapter
 // (height/stars, avatar index<->key) for scores/items, and uses the helper only for
