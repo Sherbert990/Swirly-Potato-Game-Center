@@ -13,6 +13,10 @@
   2. Copy this folder to  games/<your-slug>/  and set SLUG below to match.
   3. Build your game inside startGame()/endGame(); call gc.bank(score, coins) on game over.
 
+  For the front door (cover, title, mode buttons, Play), use the shared start screen:
+  load /shared/startscreen.js after gamecenter.js and call GameCenter.startScreen({...})
+  (usage at the top of that file; games/echo is a live example).
+
   Everything else — sign-in, the coin wallet, the Store overlay, Leaderboards, Settings,
   the Home button, and theming — is provided by /shared/gamecenter.js. Don't re-implement it.
 -->
