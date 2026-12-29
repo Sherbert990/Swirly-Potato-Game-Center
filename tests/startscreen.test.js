@@ -15,7 +15,7 @@ const SDK = read('shared/gamecenter.js');
 const START = read('shared/startscreen.js');
 const catalog = JSON.parse(read('shared/catalog.json'));
 
-const MOVED = ['echo', 'dont-look-down', 'lavender-leap', 'archery-range', 'fencing-riposte', 'orbit-dodge'];
+const MOVED = ['echo', 'dont-look-down', 'lavender-leap', 'archery-range', 'fencing-riposte', 'orbit-dodge', 'genesis'];
 
 const MODES = [{ id: 'a', name: 'Mode <A>', blurb: 'first' }, { id: 'b', name: 'Mode B' }];
 
@@ -128,7 +128,8 @@ describe('games on the shared start screen', () => {
         assert.ok(read('sw.js').includes(art), `${art} is not available offline`);
       }
       // The hub card's chips and the start screen's mode buttons name the same modes.
-      for (const chip of g.chips) assert.match(html, new RegExp(`name: ?['"]${chip}\\b`), `no mode button for "${chip}"`);
+      // (Genesis has no modes, so its chips just describe it.)
+      if (/\bmodes: ?\[/.test(html)) for (const chip of g.chips) assert.match(html, new RegExp(`name: ?['"]${chip}\\b`), `no mode button for "${chip}"`);
     });
   }
   test('works offline: startscreen.js is in the service worker shell', () => {
