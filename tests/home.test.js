@@ -115,6 +115,56 @@ describe('home screen', () => {
   });
 });
 
+describe('dark mode demo clip', () => {
+  async function dark({ theme = 'dark', reduced = false, playable = true, game = catalog.games[0] } = {}) {
+    const dom = new JSDOM(`<body data-theme="${theme}"><section id="f"></section><b id="c"></b><ul id="s"></ul><div id="r"></div><div id="l"></div><div id="t"></div></body>`,
+      { url: 'http://localhost/', runScripts: 'dangerously' });
+    const { window } = dom, { document } = window, $ = (id) => document.getElementById(id), P = window.HTMLMediaElement.prototype;
+    let paused = true;
+    Object.defineProperty(P, 'paused', { get: () => paused });
+    P.load = () => {};
+    P.play = function () { if (!playable) return Promise.reject(new Error('blocked')); paused = false; this.dispatchEvent(new window.Event('playing')); return Promise.resolve(); };
+    P.pause = function () { paused = true; this.dispatchEvent(new window.Event('pause')); };
+    window.matchMedia = () => ({ matches: reduced });
+    window.GameCenter = { catalog: async () => ({ games: [game] }), home: async () => ok([]) };
+    window.eval(read('shared/home.js'));
+    const hub = window.HubHome({ featured: $('f'), shelf: $('s'), count: $('c'), recent: $('r'), level: $('l'), thumbBar: $('t') });
+    await hub.load({ streak: 0 });
+    return { document, hub, clip: () => document.querySelector('.cov video'), pill: () => document.querySelector('.demo') };
+  }
+  const tick = () => new Promise((r) => setTimeout(r));
+
+  test('plays silently over the picture, and the pill pauses it', async () => {
+    const d = await dark();
+    assert.equal(d.clip().getAttribute('src'), catalog.games[0].demo);
+    assert.ok(d.clip().muted && d.clip().loop && d.clip().hasAttribute('playsinline') && d.clip().classList.contains('on'));
+    assert.ok(d.document.querySelector('.cov img'));
+    assert.match(d.pill().getAttribute('aria-label'), /^Pause/);
+    d.pill().click(); assert.match(d.pill().getAttribute('aria-label'), /^Play/);
+    d.pill().click(); assert.match(d.pill().getAttribute('aria-label'), /^Pause/);
+    assert.equal(d.pill().closest('a'), null);
+  });
+  test('comes and goes with the theme, and stops on log out', async () => {
+    const d = await dark({ theme: 'light' });
+    assert.equal(d.clip(), null);
+    d.document.body.setAttribute('data-theme', 'dark'); await tick(); assert.ok(d.clip());
+    d.document.body.setAttribute('data-theme', 'light'); await tick(); assert.equal(d.clip(), null); assert.equal(d.pill(), null);
+    d.document.body.setAttribute('data-theme', 'dark'); await tick(); d.hub.stop(); assert.equal(d.clip(), null);
+    d.document.body.setAttribute('data-theme', 'light'); d.document.body.setAttribute('data-theme', 'dark'); await tick(); assert.equal(d.clip(), null);
+  });
+  test('the picture stays when a clip cannot or should not play', async () => {
+    assert.equal((await dark({ reduced: true })).clip(), null);
+    assert.equal((await dark({ game: { ...catalog.games[0], demo: undefined } })).clip(), null);
+    const blocked = await dark({ playable: false });
+    assert.ok(!blocked.clip().classList.contains('on')); assert.equal(blocked.pill().hidden, true);
+    blocked.clip().dispatchEvent(new blocked.document.defaultView.Event('error')); assert.equal(blocked.clip(), null);
+  });
+  test('every game has a small clip, kept out of the offline cache', () => {
+    for (const g of catalog.games) assert.ok(fs.statSync(path.join(ROOT, g.demo)).size < 1e6, g.slug);
+    assert.match(read('sw.js'), /endsWith\('\.mp4'\)\) return/);
+  });
+});
+
 describe('index.html and offline', () => {
   const html = read('index.html'), sw = read('sw.js');
   test('the top bar has five things and the rest is in the menu', () => {

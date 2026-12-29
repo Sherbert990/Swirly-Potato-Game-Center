@@ -1,6 +1,6 @@
 /* The Stickmen Hub service worker — installable + offline app shell.
  * Bump CACHE on any shell change so old caches purge. */
-const CACHE = 'stickmen-v47';
+const CACHE = 'stickmen-v48';
 const SHELL = [
   '/', '/manifest.webmanifest',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/home.js', '/shared/catalog.json',
@@ -42,6 +42,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   if (url.pathname.startsWith('/api/')) return;       // never cache auth/scores — always live
   if (url.pathname === '/version.json') return;      // version badge — always live, never cached
+
+  if (url.pathname.endsWith('.mp4')) return;           // demo clips: the browser streams them in ranges, which can't be cached
 
   // Code/markup: NETWORK-FIRST so updates always show when online; cache is only
   // an offline fallback. (Prevents the stale-code problem during active dev.)

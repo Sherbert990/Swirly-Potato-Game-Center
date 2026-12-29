@@ -13,7 +13,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 from backend.seed import load_catalog, derive  # noqa: E402
 
@@ -77,6 +78,9 @@ def check(catalog):
         for field in ("slug", "name", "cover", "scene", "tag", "play"):
             if not g.get(field):
                 errors.append(f"game '{slug}' missing '{field}'")
+        # A demo clip is optional (without one the featured card keeps its picture).
+        if g.get("demo") and not (ROOT / g["demo"].lstrip("/")).is_file():
+            errors.append(f"game '{slug}' demo clip not found: {g['demo']}")
         if slug in slugs:
             errors.append(f"duplicate game slug '{slug}'")
         slugs.add(slug)
