@@ -133,3 +133,15 @@ class UserDaily(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     last_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     streak: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class GamePlay(Base):
+    """How often, and when, a player last finished a run on a board. Scores are pruned
+    to each player's best runs, so they can't answer either. A new table (not columns),
+    so create_all adds it on deploy without an ALTER."""
+    __tablename__ = "game_plays"
+    __table_args__ = (UTF8,)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), primary_key=True)
+    plays: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_played_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)

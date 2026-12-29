@@ -58,6 +58,20 @@ def me_payload(db: OrmSession, user: User) -> dict:
     return data
 
 
+XP_PER_PLAY = 10
+XP_PER_ACHIEVEMENT = 50
+
+
+def level_for(plays: int, achievements: int) -> dict:
+    """Player level, worked out from what they have done. Level 1 to 2 takes 200 XP, and
+    each level after that takes 100 more than the one before."""
+    xp = plays * XP_PER_PLAY + achievements * XP_PER_ACHIEVEMENT
+    level, need = 1, 200
+    while xp >= need:
+        xp, level, need = xp - need, level + 1, need + 100
+    return {"level": level, "xp": xp, "need": need}
+
+
 def get_game_or_404(db: OrmSession, slug: str) -> Game:
     game = db.query(Game).filter_by(slug=slug).first()
     if not game:

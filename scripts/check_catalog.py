@@ -74,7 +74,7 @@ def check(catalog):
 
     for g in games:
         slug = g.get("slug")
-        for field in ("slug", "name", "cover", "play"):
+        for field in ("slug", "name", "cover", "scene", "tag", "play"):
             if not g.get(field):
                 errors.append(f"game '{slug}' missing '{field}'")
         if slug in slugs:
