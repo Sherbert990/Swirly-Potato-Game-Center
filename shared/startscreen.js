@@ -20,6 +20,7 @@
  *     onPlay: (modeId) => startGame(modeId), // screen is already hidden when this runs
  *   });
  *   start.show();   start.hide();
+ *   start.show({ resume: () => resumeGame() });   // a paused run: adds "Back to game" above the modes
  *
  * Tapping a mode button starts that mode. Play starts the mode played last (the first
  * one for a new player). With no modes, or just one, only Play is shown.
@@ -33,13 +34,16 @@
   // source, and white text on it reads the same for every game. Colour comes from the
   // game's catalog theme through the SDK's --gc-accent tokens.
   const CSS = `
-  .gcs{--gcs-bg:#080b14;position:fixed;inset:0;z-index:40;overflow:hidden auto;outline:none;-webkit-overflow-scrolling:touch;
+  .gcs{--gcs-bg:#080b14;--gcs-ink:var(--gc-accent);position:fixed;inset:0;z-index:40;overflow:hidden auto;outline:none;-webkit-overflow-scrolling:touch;
     background:var(--gcs-bg);color:#f3f7ff;font-family:Nunito,system-ui,sans-serif;text-align:left}
-  @supports (color:color-mix(in srgb,red,blue)){.gcs{--gcs-bg:color-mix(in srgb,var(--gc-accent) 7%,#070a12)}}
+  @supports (color:color-mix(in srgb,red,blue)){.gcs{--gcs-bg:color-mix(in srgb,var(--gc-accent) 7%,#070a12);
+    --gcs-ink:color-mix(in srgb,var(--gc-accent) 65%,#fff)}}   /* accent-coloured text and icons, readable on the dark stage */
   .gcs[hidden]{display:none}
   .gcs *{box-sizing:border-box}
   .gcs p,.gcs h1{margin:0}
-  .gcs button{font-family:Fredoka,"Trebuchet MS",sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  .gcs button{font-family:Fredoka,"Trebuchet MS",sans-serif;cursor:pointer;
+    min-width:0;margin:0;letter-spacing:normal;text-transform:none;   /* undo a game's own global button styles */
+    -webkit-tap-highlight-color:transparent;
     touch-action:manipulation;transition:transform .12s,background .16s,border-color .16s,box-shadow .16s}
   .gcs button:active{transform:scale(.97)}
   .gcs button:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -52,13 +56,16 @@
   .gcs-art::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(to bottom,transparent,var(--gcs-bg) 78%)}
   .gcs-copy{position:relative;flex:1;display:flex;flex-direction:column;
     padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
-  .gcs-eyebrow{color:var(--gc-accent);font:600 13px Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+  .gcs-eyebrow{color:var(--gcs-ink);font:600 13px Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase}
   .gcs-title{font:700 clamp(38px,11vw,60px)/1.04 Fredoka,sans-serif;margin:4px 0 8px!important;text-wrap:balance}
   .gcs-tag{font-weight:600;font-size:16px;line-height:1.45;color:rgba(243,247,255,.82);max-width:46ch}
+  .gcs-back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;height:48px;margin-top:14px!important;padding:0 18px;border-radius:14px;
+    color:#10131c;background:#f3f7ff;border:none;font-weight:600;font-size:16px}
+  .gcs-back[hidden]{display:none}
   .gcs-modes{display:grid;gap:10px;margin-top:18px}
-  .gcs-mode{display:flex;align-items:center;gap:13px;width:100%;min-height:60px;padding:11px 14px;border-radius:16px;text-align:left;
+  .gcs-mode{display:flex;align-items:center;gap:13px;width:100%;height:auto;min-height:60px;padding:11px 14px;border-radius:16px;text-align:left;
     color:#f3f7ff;background:rgba(var(--gc-accent-rgb),.09);border:1px solid rgba(var(--gc-accent-rgb),.32)}
-  .gcs-mode>i{flex:none;font-size:24px;color:var(--gc-accent)}
+  .gcs-mode>i{flex:none;font-size:24px;color:var(--gcs-ink)}
   .gcs-mode b{display:block;font-weight:600;font-size:17px;line-height:1.2}
   .gcs-mode small{display:block;margin-top:2px;font:600 13.5px/1.35 Nunito,sans-serif;color:rgba(243,247,255,.72)}
   @media(hover:hover){.gcs-mode:hover{background:rgba(var(--gc-accent-rgb),.18);border-color:var(--gc-accent)}
@@ -73,7 +80,7 @@
   .gcs-play span{min-width:0;text-align:left;line-height:1.1}
   .gcs-play small{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .gcs-play small:empty{display:none}
-  .gcs-alt{flex:none;width:60px;height:60px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  .gcs-alt{flex:none;width:60px;height:60px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;
     color:#f3f7ff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);font-size:22px}
   .gcs-alt span{font-weight:600;font-size:11px;margin-top:2px}
   @media (min-width:600px) and (min-height:900px){.gcs-in{max-width:640px}.gcs-art{height:48vh;height:48svh}}
@@ -139,6 +146,12 @@
     if (cfg.eyebrow) copy.append(el('p', 'gcs-eyebrow', cfg.eyebrow));
     copy.append(title);
     if (cfg.tagline) copy.append(el('p', 'gcs-tag', cfg.tagline));
+
+    let resume = null;
+    const back = el('button', 'gcs-back', 'Back to game');
+    back.prepend(icon('ti-arrow-back-up'));
+    back.addEventListener('click', () => { api.hide(); resume(); });
+    copy.append(back);
 
     if (modes.length > 1) {
       const list = el('div', 'gcs-modes');
@@ -218,7 +231,11 @@
 
     const api = {
       el: root,
-      show() { paintMode(); root.hidden = false; root.scrollTop = 0; root.focus({ preventScroll: true }); },
+      show(opts) {
+        resume = (opts && opts.resume) || null;
+        back.hidden = !resume;
+        paintMode(); root.hidden = false; root.scrollTop = 0; root.focus({ preventScroll: true });
+      },
       hide() { root.hidden = true; },
     };
     return api;
