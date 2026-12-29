@@ -148,7 +148,7 @@
       "name": "Riposte",
       "cover": "/design/hub/riposte-cover.svg",
       "blurb": "Cat vs dog rhythm fencing. Watch the arrows, wait for the beat, then repeat the phrase to score.",
-      "chips": ["1 or 2 Players", "Fast Mode"],
+      "chips": ["1 Player", "2 Players"],
       "playColor": "p2",
       "theme": {"accent": "#ff9b3c", "onAccent": "#331f0c", "ink": "#a56426"},
       "play": "/games/fencing-riposte/index.html",

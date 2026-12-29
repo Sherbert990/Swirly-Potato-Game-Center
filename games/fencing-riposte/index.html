@@ -16,22 +16,19 @@
     align-items: center; justify-content: center; text-align: center;
     background: rgba(8,11,17,0.94); border-radius: 8px; gap: 7px; padding: 18px; overflow:auto; }
   .screen.hidden { display: none; }
-  h1 { font-size: 36px; letter-spacing: 4px; font-weight: 800;
-       background: linear-gradient(90deg,#ff7a4d,#ffcf5c,#7ad67a);
-       -webkit-background-clip: text; background-clip: text; color: transparent; }
   h2 { font-size: 24px; letter-spacing: 3px; color: #ffcf5c; }
-  .steps { text-align: left; max-width: 490px; line-height: 1.45; font-size: 13.5px; color: #c3ccd6; }
-  .steps p { margin: 3px 0; } .steps b { color: #ffcf5c; }
-  .k { display:inline-block; background:#1c2530; border:1px solid #33404f; border-radius:5px;
-       padding:1px 6px; font-weight:700; color:#ffcf5c; }
+  /* This game's own options, shown inside the shared start screen */
+  #startExtras { font-size:14px; font-weight:600; color:rgba(243,247,255,.8); display:grid; gap:10px; }
+  #startExtras .opts { display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; }
+  #startExtras details { line-height:1.5; max-width:52ch; }
+  #startExtras summary { cursor:pointer; min-height:32px; color:#f3f7ff; }
+  #startExtras details p { margin:4px 0; } #startExtras b { color:#ffcf5c; }
   .stat { font-size: 15px; margin: 1px 0 4px; } .stat b { color:#ffcf5c; }
   .btnrow { display:flex; gap:12px; margin-top:8px; flex-wrap:wrap; justify-content:center; }
   button { padding: 11px 22px; font-size: 15px; font-weight: 700; letter-spacing: 1px;
     color: #0b0e14; cursor: pointer; border: none; border-radius: 6px;
     background: linear-gradient(90deg,#ffcf5c,#ffb03a); }
-  #versusBtn { background: linear-gradient(90deg,#7ad67a,#4fb96f); }
-  #shopBtn, #shopBack { background: linear-gradient(90deg,#9db4ff,#6f8fe0); }
-  #fastToggle { background:#243043; color:#c3ccd6; border:1px solid #3a4657; }
+  #fastToggle { min-height:44px; padding:0 16px; background:#243043; color:#c3ccd6; border:1px solid #3a4657; }
   #fastToggle.on { background:linear-gradient(90deg,#ffcf5c,#ff9d3a); color:#0b0e14; }
   .speedrow { display:flex; align-items:center; gap:10px; margin:2px 0; font-size:13px; color:#c3ccd6; }
   .speedrow .lbl { font-size:17px; }
@@ -56,17 +53,6 @@
     background:rgba(28,37,48,.85); border:1px solid #3a4657; border-radius:999px;
     color:#c3ccd6; cursor:pointer; }
   #menuBtn:hover { color:#ffcf5c; border-color:#ffcf5c; filter:none; }
-  /* Cover intro (art-forward landing) */
-  #cover-intro { position:fixed; inset:0; z-index:200; background:#0b0e14; overflow:hidden; }
-  #cover-intro.hidden { display:none; }
-  #cover-intro .ca { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  #cover-intro .cs { position:absolute; inset:0; background:linear-gradient(to bottom,rgba(11,14,20,.06) 32%,rgba(11,14,20,.95) 100%); }
-  #cover-intro .cc { position:absolute; left:50%; transform:translateX(-50%); bottom:0; z-index:2; width:100%; max-width:560px; padding:26px 22px 30px; text-align:center; }
-  #cover-intro .ct { color:#9aa6b4; font-size:14px; line-height:1.5; max-width:32ch; margin:0 auto 18px; }
-  #cover-intro .cb { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
-  #cover-intro .cbtn { font-family:'Trebuchet MS',sans-serif; font-size:14px; font-weight:700; letter-spacing:1px; border-radius:8px; padding:13px 30px; cursor:pointer; border:none; }
-  #cover-intro .cbtn.play { background:linear-gradient(90deg,#ffcf5c,#ffb03a); color:#0b0e14; }
-  #cover-intro .cbtn.store { background:#243043; color:#c3ccd6; border:1px solid #3a4657; }
   /* On-screen arrow pad (iPad / touch) */
   #pad{ position:absolute; inset:0; pointer-events:none; z-index:4; }
   #pad.hidden{ display:none; }
@@ -89,16 +75,19 @@
 </style>
 </head>
 <body>
-<div id="cover-intro">
-  <img class="ca" src="/design/hub/riposte-cover.svg" alt="Riposte">
-  <div class="cs"></div>
-  <div class="cc">
-    <div class="ct">Cat vs dog rhythm fencing. Watch the arrows, wait for the beat, then repeat the phrase to score.</div>
-    <div class="cb">
-      <button class="cbtn play" id="cover-play">▶ Play</button>
-      <button class="cbtn store" id="cover-store">🛒 Store</button>
-    </div>
+<!-- Start screen: built by /shared/startscreen.js; these are the options only this game has -->
+<div id="startExtras" hidden>
+  <div class="opts">
+    <button id="fastToggle" type="button">⚡ Fast Mode: OFF</button>
+    <label class="speedrow">Speed <input id="speed" type="range" min="0.6" max="2" step="0.1" value="1"> <b id="speedVal">1.0×</b></label>
+    <span>Retries: <b id="menuRetries">0</b></span>
   </div>
+  <details>
+    <summary>How to play</summary>
+    <p><b>Watch</b> the arrows, wait for <b>3·2·1</b>, then <b>repeat</b> them. Press each arrow <b>on the beat</b> as its box glows. The music speeds up each round.</p>
+    <p><b>1 Player:</b> arrow keys or WASD. <b>2 Players:</b> cat uses WASD, dog uses the arrow keys.</p>
+    <p><b>Fast Mode:</b> no watching. Hit each arrow the first time it appears.</p>
+  </details>
 </div>
 <div id="wrap">
   <canvas id="c" width="800" height="500"></canvas>
@@ -120,31 +109,6 @@
     </div>
   </div>
 
-  <div id="menu" class="screen">
-    <h1>🐱 RIPOSTE 🐶</h1>
-    <div class="stat">🪙 <b id="menuCoins">0</b> coins &nbsp;•&nbsp; 🛡️ <b id="menuRetries">0</b> retries</div>
-    <div class="steps">
-      <p>👀 <b>WATCH</b> the arrows, wait for <b>3·2·1</b>, then ⚔️ <b>REPEAT</b> —
-         press each arrow <b>on the beat</b> as its box glows. Off-beat = miss. Music <b>speeds up each round.</b></p>
-      <p><b>1P:</b> 🐱 vs CPU (<span class="k">↑↓←→</span>/<span class="k">WASD</span>).
-         <b>2P:</b> 🐱 P1 <span class="k">WASD</span>, 🐶 P2 <span class="k">↑↓←→</span>.</p>
-      <p>⚡ <b>Fast Mode:</b> no watching — sight-read and hit arrows the first time they appear.
-         Buy retries & <b>skins</b> in the 🛒 Shop.</p>
-    </div>
-    <button id="fastToggle">⚡ Fast Mode: OFF</button>
-    <div class="speedrow">
-      <span class="lbl">🐢</span>
-      <input id="speed" type="range" min="0.6" max="2" step="0.1" value="1">
-      <span class="lbl">🐇</span>
-      <b id="speedVal">1.0×</b>
-    </div>
-    <div class="btnrow">
-      <button id="soloBtn">1 PLAYER</button>
-      <button id="versusBtn">2 PLAYERS</button>
-      <button id="shopBtn">🛒 SHOP</button>
-    </div>
-  </div>
-
   <div id="retry" class="screen hidden">
     <h2 style="color:#ff6a5a">❌ MISSED!</h2>
     <div class="stat">Use a retry to replay this pattern?<br>You have 🛡️ <b id="retryCount">0</b> left.</div>
@@ -155,6 +119,7 @@
   </div>
 </div>
 <script src="/shared/gamecenter.js"></script>
+<script src="/shared/startscreen.js"></script>
 <script>
 const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
 ctx.imageSmoothingEnabled=false;
@@ -208,7 +173,7 @@ function bankEarned(){
   const gain=earned; earned=0;
   if(gc) gc.bank(turnIndex, gain);   // rally-length board + banks coins to the shared wallet
 }
-function refreshStats(){ $('menuCoins').textContent=coins; $('menuRetries').textContent=retries;
+function refreshStats(){ $('menuRetries').textContent=retries;
   const rc=$('retryCount'); if(rc) rc.textContent=retries; }
 
 // ===== AUDIO =====
@@ -455,7 +420,20 @@ function draw(){
 
 // ===== SCREENS / LOOP =====
 // Skins & purchases live in the shared Store overlay (GameCenter.openStore).
-function showScreen(name){for(const s of['menu','retry'])$(s).classList.toggle('hidden',s!==name);
+const start = GameCenter.startScreen({
+  slug: 'fencing-riposte',
+  eyebrow:'Cat vs dog',
+  tagline:'Rhythm fencing. Watch the arrows, wait for the beat, then repeat them to score.',
+  art:'/design/hub/riposte-scene.svg',
+  modes:[
+    {id:'solo',   name: '1 Player',  icon:'ti-user',  blurb:'You are the cat. Beat the dog.'},
+    {id:'versus', name: '2 Players', icon:'ti-users', blurb:'Share one screen and take turns.'},
+  ],
+  extras:$('startExtras'),
+  onPlay:startGame,
+});
+function showScreen(name){$('retry').classList.toggle('hidden',name!=='retry');
+  if(name==='menu')start.show(); else start.hide();
   $('menuBtn').style.display = state==='menu' ? 'none' : 'block';   // back-to-menu visible whenever in a game
   $('pad').classList.toggle('hidden', !(name===null && touchOn()));}   // arrow pad only during active play
 
@@ -489,11 +467,6 @@ function startGame(m){ mode=m; if(!actx)initAudio(); GameCenter.audio();
 let last=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
 
-$('soloBtn').onclick=()=>startGame('solo');
-$('versusBtn').onclick=()=>startGame('versus');
-$('shopBtn').onclick=()=>{ if(window.GameCenter&&GameCenter.openStore) GameCenter.openStore('fencing-riposte'); };
-$('cover-play').onclick=()=>$('cover-intro').classList.add('hidden');
-$('cover-store').onclick=()=>{ if(window.GameCenter&&GameCenter.openStore) GameCenter.openStore('fencing-riposte'); };
 $('useRetry').onclick=doRetry;
 $('noRetry').onclick=declineRetry;
 $('menuBtn').onclick=quitToMenu;

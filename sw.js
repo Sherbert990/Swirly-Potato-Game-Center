@@ -1,6 +1,6 @@
 /* The Stickmen Hub service worker — installable + offline app shell.
  * Bump CACHE on any shell change so old caches purge. */
-const CACHE = 'stickmen-v43';
+const CACHE = 'stickmen-v44';
 const SHELL = [
   '/', '/manifest.webmanifest',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/catalog.json',
@@ -13,7 +13,7 @@ const SHELL = [
   '/games/orbit-dodge/index.html',
   '/design/hub/background.png', '/design/hub/lavender-cover.png', '/design/hub/lavender-scene.png',
   '/design/hub/dontlookdown-cover.png', '/design/hub/dontlookdown-scene.png', '/design/hub/echo-cover.png', '/design/hub/journey-strip.png',
-  '/design/hub/archery-cover.svg', '/design/hub/archery-scene.svg', '/design/hub/riposte-cover.svg', '/design/hub/genesis-cover.svg',
+  '/design/hub/archery-cover.svg', '/design/hub/archery-scene.svg', '/design/hub/riposte-cover.svg', '/design/hub/riposte-scene.svg', '/design/hub/genesis-cover.svg',
   '/design/hub/orbit-dodge-cover.svg',
   '/assets/icons/icon-192.png', '/assets/icons/icon-512.png',
   '/assets/fonts/fonts.css', '/assets/fonts/fredoka-latin.woff2', '/assets/fonts/nunito-latin.woff2',
