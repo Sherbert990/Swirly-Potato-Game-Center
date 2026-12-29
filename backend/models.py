@@ -11,6 +11,7 @@ import datetime
 from typing import Optional
 
 from sqlalchemy import String, Integer, Boolean, DateTime, Date, ForeignKey, Index, Text, func
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -144,4 +145,6 @@ class GamePlay(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), primary_key=True)
     plays: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    last_played_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)
+    # MySQL's plain DATETIME keeps whole seconds; keep fractions so quick plays stay in order.
+    last_played_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql"), nullable=False)
