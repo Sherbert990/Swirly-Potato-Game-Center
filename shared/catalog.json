@@ -212,7 +212,7 @@
       "name": "Orbit Dodge",
       "cover": "/design/hub/orbit-dodge-cover.svg",
       "blurb": "Circle the core and thread each closing ring through its gap. One tap reverses your spin. Every level closes in faster.",
-      "chips": ["Endless", "One-tap"],
+      "chips": ["Classic", "Infinity"],
       "playColor": "p2",
       "theme": {"accent": "#6f61e5", "onAccent": "#ffffff", "ink": "#6f61e5"},
       "play": "/games/orbit-dodge/index.html",
