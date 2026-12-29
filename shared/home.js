@@ -71,8 +71,8 @@
       ? `<a class="chip press" href="${esc(playUrl(g, c))}" aria-label="Play ${esc(c)}">${esc(c)}</a>`
       : `<span class="chip">${esc(c)}</span>`).join('');
     return `<div class="tag ff">${esc(pick.why)}</div>
-      <a class="cov press" href="${esc(g.play)}" tabindex="-1" aria-hidden="true"><img src="${esc(g.scene || g.cover)}" alt="">
-        <span class="seal ff"><svg viewBox="0 0 40 52"><use href="#man"/></svg>Stickmen<br>Hub</span></a>
+      <div class="cov press"><a href="${esc(g.play)}" tabindex="-1" aria-hidden="true"><img src="${esc(g.scene || g.cover)}" alt="">
+        <span class="seal ff"><svg viewBox="0 0 40 52"><use href="#man"/></svg>Stickmen<br>Hub</span></a></div>
       <div class="txt">
         <div class="eyebrow">${esc(facts)}</div>
         <h2 class="ff">${esc(g.name)}</h2>
@@ -85,6 +85,44 @@
   const tileHtml = (g) => `<li><a class="tile press" href="${esc(g.play)}" style="${colours(g)}">
       <span class="stk ff">${esc(g.tag)}</span><img src="${esc(g.scene || g.cover)}" alt="" loading="lazy">
       <b class="ff">${esc(g.name)}</b><small>${esc((g.chips || []).slice(0, 2).join(' · '))}</small></a></li>`;
+
+  // Dark mode shows the featured game being played: a short silent clip that fades in over
+  // the picture once it really plays, so the picture stays wherever a clip can't (offline,
+  // Low Power Mode, reduced motion, data saver). The Demo pill pauses it.
+  function demoFor(cov, g) {
+    const doc = global.document, still = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const net = global.navigator.connection;
+    const wanted = () => g.demo && !still && !(net && net.saveData) && doc.body.getAttribute('data-theme') === 'dark';
+    let video = null, pill = null;
+    const remove = () => { if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); pill.remove(); video = pill = null; } };
+    const play = () => { const p = video.play(); if (p) p.catch(() => {}); };
+    function sync() {
+      if (!wanted()) return remove();
+      if (video) return;
+      video = doc.createElement('video');
+      video.muted = video.loop = video.playsInline = true;
+      video.setAttribute('muted', ''); video.setAttribute('playsinline', '');   // iPhone reads the attributes
+      video.src = g.demo;
+      pill = doc.createElement('button');
+      pill.type = 'button'; pill.className = 'demo ff'; pill.hidden = true;
+      const label = () => {
+        const on = !video.paused;
+        pill.innerHTML = icon(on ? 'player-pause-filled' : 'player-play-filled') + ' Demo';
+        pill.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' the ' + g.name + ' demo');
+      };
+      video.addEventListener('playing', () => { video.classList.add('on'); pill.hidden = false; label(); });
+      video.addEventListener('pause', () => { if (video) label(); });
+      video.addEventListener('error', remove);
+      pill.onclick = () => { if (video.paused) play(); else video.pause(); };
+      cov.querySelector('img').after(video);
+      cov.append(pill);
+      play();
+    }
+    const watch = new global.MutationObserver(sync);
+    watch.observe(doc.body, { attributes: true, attributeFilter: ['data-theme'] });
+    sync();
+    return () => { watch.disconnect(); remove(); };
+  }
 
   const HOW = [['player-play-filled', 'Play games', '#8b5cf6'], ['coin', 'Earn coins', '#ecbe3c'], ['trophy', 'Climb leaderboards', '#38bdf8'], ['crown', 'Become a legend', '#ff9b3c']];
   const howHtml = () => `<h3 class="ff">How it works</h3><ol class="steps">${HOW.map(([i, t, c]) =>
@@ -102,7 +140,7 @@
   const problemHtml = (title, text) => `<div class="problem"><h3 class="ff">${title}</h3><p>${text}</p><button type="button" class="again ff press">Try again</button></div>`;
 
   function HubHome(els) {
-    let run = 0;
+    let run = 0, stopDemo = () => {};
     async function load(user) {
       const mine = ++run;
       const [cat, res] = await Promise.all([GameCenter.catalog(), GameCenter.home()]);
@@ -110,6 +148,7 @@
       const games = (cat && cat.games) || [], now = Date.now();
       const retry = (el, fn) => { el.querySelector('.again').onclick = fn; };
 
+      stopDemo(); stopDemo = () => {};
       els.count.textContent = games.length || '';
       els.thumbBar.hidden = !games.length;
       if (!games.length) {
@@ -125,6 +164,7 @@
         try { localStorage.setItem('hubFeatured', pick.game.slug); } catch (e) {}
         els.featured.setAttribute('style', colours(pick.game));
         els.featured.innerHTML = featuredHtml(pick, stats[pick.game.slug]);
+        stopDemo = demoFor(els.featured.querySelector('.cov'), pick.game);
         if (!res.ok) els.featured.querySelector('.best').textContent = '';
         els.thumbBar.setAttribute('style', colours(pick.game));
         els.thumbBar.innerHTML = `<a class="play ff press" href="${esc(pick.game.play)}">${icon('player-play-filled')} Play ${esc(pick.game.name)}</a>`;
@@ -142,7 +182,7 @@
       }
       [els.featured, els.shelf, els.recent, els.level].forEach((e) => e.removeAttribute('aria-busy'));
     }
-    return { load, stop() { run++; } };
+    return { load, stop() { run++; stopDemo(); stopDemo = () => {}; } };
   }
   HubHome.pickFeatured = pickFeatured; HubHome.statsByGame = statsByGame; HubHome.timeAgo = timeAgo;
   global.HubHome = HubHome;

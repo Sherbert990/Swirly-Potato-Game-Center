@@ -146,6 +146,10 @@ draws everything below from `catalog.json` + `GET /api/home`:
   (Profile, Achievements, Share, dark/light, Music, Settings, Log out) is in your menu.
 - **Featured game**: changes every visit and says why (never tried, not played for a
   week, or next in line). Mode buttons link to `<game>#mode=<name>` and start that mode.
+- **Demo clip** (dark mode only): the featured picture becomes an 8 second silent loop of
+  the real game, catalog `demo`. The picture stays when a clip can't play (offline, Low
+  Power Mode, reduced motion, data saver), and the Demo pill pauses it. Clips are never
+  in the offline cache.
 - **All games**: one row you swipe. Catalog `scene` is the picture (no lettering in it)
   and `tag` the sticker.
 - **Bottom row**: "How it works" until the first score, then "Recently played" with
