@@ -15,7 +15,7 @@ const SDK = read('shared/gamecenter.js');
 const START = read('shared/startscreen.js');
 const catalog = JSON.parse(read('shared/catalog.json'));
 
-const MOVED = ['echo', 'dont-look-down'];
+const MOVED = ['echo', 'dont-look-down', 'lavender-leap'];
 
 const MODES = [{ id: 'a', name: 'Mode <A>', blurb: 'first' }, { id: 'b', name: 'Mode B' }];
 
@@ -75,6 +75,19 @@ describe('shared start screen', () => {
     assert.deepEqual(played, [[null, true]]);
   });
 
+  test('Back to game shows only for a paused run, and resumes it', async () => {
+    const { start, played, $ } = await boot();
+    start.show();
+    assert.equal($('.gcs-back').hidden, true);
+    let resumed = 0;
+    start.show({ resume: () => resumed++ });
+    assert.equal($('.gcs-back').hidden, false);
+    $('.gcs-back').click();
+    assert.equal(resumed, 1);
+    assert.equal(start.el.hidden, true);
+    assert.deepEqual(played, []);
+  });
+
   test('Store and Scores open the shared overlays on this game', async () => {
     const { window, start, $ } = await boot();
     start.show();
@@ -103,17 +116,19 @@ describe('games on the shared start screen', () => {
   for (const slug of MOVED) {
     test(slug, () => {
       const g = catalog.games.find((x) => x.slug === slug);
-      const html = read(g.play.replace(/^\//, ''));
+      const rel = g.play.replace(/^\//, '');
+      const gameJs = path.join(path.dirname(rel), 'game.js');   // Lavender keeps its script in its own file
+      const html = read(rel) + (fs.existsSync(path.join(ROOT, gameJs)) ? read(gameJs) : '');
       assert.match(html, /<script src="\/shared\/gamecenter\.js"><\/script>\s*<script src="\/shared\/startscreen\.js"><\/script>/);
-      assert.match(html, new RegExp(`GameCenter\\.startScreen\\(\\{\\s*slug: '${slug}'`));
+      assert.match(html, new RegExp(`GameCenter\\.startScreen\\(\\{\\s*slug: ['"]${slug}['"]`));
       assert.doesNotMatch(html, /id="(intro|cover-intro|introPlay|startScreen)"/, 'old start screen left behind');
-      const art = (html.match(/\bart: '([^']+)'/) || [])[1];
+      const art = (html.match(/\bart: ['"]([^'"]+)['"]/) || [])[1];
       if (art) {
         assert.ok(fs.existsSync(path.join(ROOT, art)), `missing ${art}`);
         assert.ok(read('sw.js').includes(art), `${art} is not available offline`);
       }
       // The hub card's chips and the start screen's mode buttons name the same modes.
-      for (const chip of g.chips) assert.ok(html.includes(`name:'${chip}'`) || html.includes(`name: '${chip}'`), `no mode button for "${chip}"`);
+      for (const chip of g.chips) assert.match(html, new RegExp(`name: ?['"]${chip}\\b`), `no mode button for "${chip}"`);
     });
   }
   test('works offline: startscreen.js is in the service worker shell', () => {

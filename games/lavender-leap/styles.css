@@ -45,7 +45,6 @@ h2,
 .eyebrow,
 button,
 .seg-btn,
-.mode-btn strong,
 .stats strong,
 .results-score strong,
 .results-best strong,
@@ -303,134 +302,8 @@ button:active {
   backdrop-filter: blur(6px);
 }
 
-/* ===== Art-forward intro shell — full-bleed cover art is the hero.
-   Identical structure to the hub + Don't Look Down; only the image differs.
-   Home + Settings (top-left) are the SDK's injected floating buttons. ===== */
-.intro {
-  padding: 0;
-  background: var(--ink);
-  backdrop-filter: none;
-  place-items: stretch;
-}
-.intro-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.intro-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgba(10, 8, 24, 0.04) 38%, rgba(10, 8, 24, 0.84) 100%);
-}
-.intro-chrome {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.intro-coin {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-  font-family: var(--ff-title);
-  font-weight: 600;
-}
-.intro-coin i { color: #ffd479; }
-.intro-trophy {
-  min-width: 0;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-  font-size: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.intro-trophy:hover { background: rgba(255, 255, 255, 0.3); filter: none; }
-.intro-copy {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 640px;
-  z-index: 2;
-  padding: 28px 24px max(28px, env(safe-area-inset-bottom));
-  text-align: left;
-  color: #fff;
-}
-.intro-eyebrow {
-  margin: 0 0 4px;
-  color: #ead9ff;
-  font-family: var(--ff-title);
-  font-weight: 600;
-  font-size: 0.8rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.intro-title {
-  margin: 0 0 8px;
-  font-size: clamp(2rem, 7vw, 3rem);
-  color: #fff;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
-}
-.intro-tagline {
-  margin: 0 0 18px;
-  color: rgba(255, 255, 255, 0.88);
-  font-weight: 700;
-  font-size: 1rem;
-}
-.intro-actions {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.intro-play {
-  flex: 1 1 auto;
-  max-width: 220px;
-  height: 52px;
-  background: var(--purple);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 1.1rem;
-}
-.intro-store {
-  height: 52px;
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.intro-store:hover { background: rgba(255, 255, 255, 0.3); filter: none; }
-.intro-best {
-  margin: 14px 0 0;
-  color: rgba(255, 255, 255, 0.8);
-  font-weight: 700;
-  font-size: 0.9rem;
-}
-.intro-best:empty { display: none; }
+/* This game's own parts of the shared start screen (always a dark stage). */
+#startExtras { color: rgba(243, 247, 255, 0.8); font-weight: 700; font-size: 0.9rem; }
 
 .startup.hidden {
   display: none;
@@ -608,39 +481,6 @@ button:active {
 
 .mode-tag:empty {
   display: none;
-}
-
-.mode-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  width: 100%;
-  max-width: 360px;
-  height: auto;
-  margin: 0 auto 12px;
-  padding: 14px 18px;
-  text-align: left;
-  background: rgba(139, 92, 246, 0.1);
-  color: var(--ink);
-  border: 2px solid var(--line);
-}
-
-.mode-btn:hover {
-  filter: none;
-  border-color: var(--purple);
-  background: rgba(139, 92, 246, 0.18);
-}
-
-.mode-btn strong {
-  font-size: 1.05rem;
-  color: var(--purple);
-}
-
-.mode-btn span {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--muted);
 }
 
 .results-card {

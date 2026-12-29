@@ -20,16 +20,9 @@ const nameInput = document.querySelector("#nameInput");
 const playBtn = document.querySelector("#play");
 const modesBtnControl = document.querySelector("#modesBtn");
 const avatarPicker = document.querySelector("#avatarPicker");
-const introScreen = document.querySelector("#intro");
-const introPlayBtn = document.querySelector("#introPlay");
-const introStoreBtn = document.querySelector("#introStore");
-const introTrophyBtn = document.querySelector("#introTrophy");
-const introCoinsEl = document.querySelector("#introCoins");
 const introBestEl = document.querySelector("#introBest");
 const editProfileBtn = document.querySelector("#editProfile");
 const logoutBtn = document.querySelector("#logout");
-const modesScreen = document.querySelector("#modes");
-const modesGreeting = document.querySelector("#modesGreeting");
 const resultsScreen = document.querySelector("#results");
 const resultLevels = document.querySelector("#resultLevels");
 const highScores = document.querySelector("#highScores");
@@ -42,7 +35,6 @@ const timerUnit = document.querySelector("#timerUnit");
 const warpEl = document.querySelector(".warp");
 const coinsEl = document.querySelector("#coins");
 const visitStoreBtn = document.querySelector("#visitStore");
-const visitStoreModesBtn = document.querySelector("#visitStoreModes");
 const storeScreen = document.querySelector("#store");
 const storeCoinsEl = document.querySelector("#storeCoins");
 const storeMsg = document.querySelector("#storeMsg");
@@ -66,7 +58,6 @@ const lbList = document.querySelector("#lbList");
 const lbMsg = document.querySelector("#lbMsg");
 const lbBackBtn = document.querySelector("#lbBack");
 const lbResumeBtn = document.querySelector("#lbResume");
-const modesLeaderboardBtn = document.querySelector("#modesLeaderboard");
 const resultsLeaderboardBtn = document.querySelector("#resultsLeaderboard");
 const storeSectionSeg = document.querySelector("#storeSection");
 
@@ -1324,7 +1315,6 @@ function updateCoinHud() {
   const wallet = gc ? gc.coins : 0;
   if (coinsEl) coinsEl.textContent = wallet + runCoins;       // in-game: wallet + this run
   if (storeCoinsEl) storeCoinsEl.textContent = wallet;        // store: spendable wallet only
-  if (introCoinsEl) introCoinsEl.textContent = wallet;        // intro coin pill
 }
 
 function addCoins(amount) {
@@ -1587,20 +1577,44 @@ function stopLoop() {
 }
 
 function showScreen(target) {
-  [introScreen, startupOverlay, modesScreen, resultsScreen, storeScreen, reviveScreen, leaderboardScreen].forEach((screen) => {
+  start.hide();
+  [startupOverlay, resultsScreen, storeScreen, reviveScreen, leaderboardScreen].forEach((screen) => {
     screen.classList.add("hidden");
   });
   if (target) target.classList.remove("hidden");
 }
 
-function showModes() {
+const START_MODES = [
+  { id: "freeplay", name: "Freeplay", icon: "ti-route", blurb: "Your own pace. Jump to any level.", play: () => startMode("freeplay") },
+  { id: "trial2", name: "Time Trial · 2 min", icon: "ti-clock", blurb: "Clear as many levels as you can.", play: () => startMode("timetrial", TIME_TRIAL_SECONDS) },
+  { id: "trial5", name: "Time Trial · 5 min", icon: "ti-hourglass", blurb: "A longer run to climb even higher.", play: () => startMode("timetrial", TIME_TRIAL_LONG) },
+  { id: "hard", name: "Hard Mode", icon: "ti-skull", blurb: "Fall once and you're back to level 1.", play: () => startMode("hard") },
+];
+const start = GameCenter.startScreen({
+  slug: "lavender-leap",
+  eyebrow: "Tiny chaos",
+  tagline: "Leap between floating islands, grab crystals and don't fall.",
+  art: "/design/hub/lavender-scene.png",
+  modes: START_MODES,
+  extras: document.querySelector("#startExtras"),
+  onPlay: (id) => START_MODES.find((m) => m.id === id).play(),
+});
+
+// The start screen: shown after sign-in resolves, and by every "Modes" button.
+function showStart() {
   const cameFromGame = world.running;  // capture before stopLoop clears it
   stopLoop();
   commitRun();  // flush coins collected this run to the wallet
-  modesGreeting.textContent = `Hi ${currentUser || "hero"}! Pick a mode`;
+  updateCoinHud();
+  let best = 0;
+  try {
+    const runs = loadTrialRuns()[currentUser] || [];
+    best = runs.reduce((m, r) => Math.max(m, r.levels || 0), 0);
+  } catch (e) {}
+  introBestEl.textContent = best > 0 ? `Best Time Trial: ${best} level${best === 1 ? "" : "s"}` : "";
+  showScreen(null);
   // Offer "Back to game" only when a live run was paused to reach this screen.
-  document.querySelector("#modesBack").style.display = cameFromGame ? "" : "none";
-  showScreen(modesScreen);
+  start.show({ resume: cameFromGame ? resumeGame : null });
 }
 
 function configureControls() {
@@ -1792,20 +1806,6 @@ const music = (() => {
   };
 })();
 
-// Art-forward landing shown right after the shared-session login resolves.
-// (Login itself lives once at the hub — see the boot gate below.)
-function showIntro() {
-  stopLoop();
-  updateCoinHud();  // keeps the intro coin pill in sync
-  let best = 0;
-  try {
-    const runs = loadTrialRuns()[currentUser] || [];
-    best = runs.reduce((m, r) => Math.max(m, r.levels || 0), 0);
-  } catch (e) {}
-  if (introBestEl) introBestEl.textContent = best > 0 ? `Best Time Trial: ${best} level${best === 1 ? "" : "s"}` : "";
-  showScreen(introScreen);
-}
-
 async function startGameFromMenu() {
   const name = (nameInput.value || "").trim().slice(0, 32) || currentUser;
   const r = await GameCenter.setProfile({ username: name, avatar: LL_KEYS[selectedAvatar], showName: showNameToggle.checked });
@@ -1816,7 +1816,7 @@ async function startGameFromMenu() {
   editingProfile = false;
   editingOldName = "";
   buildAvatarPicker();
-  showModes();
+  showStart();
 }
 
 let profileCameFromGame = false;
@@ -1849,23 +1849,16 @@ async function logout() {
 
 buildAvatarPicker();
 playBtn.addEventListener("click", startGameFromMenu);
-modesBtnControl.addEventListener("click", showModes);
+modesBtnControl.addEventListener("click", showStart);
 editProfileBtn.addEventListener("click", editProfile);
 document.querySelector("#profileResume").addEventListener("click", profileBackToGame);
 logoutBtn.addEventListener("click", logout);
-introPlayBtn.addEventListener("click", showModes);
-introStoreBtn.addEventListener("click", () => GameCenter.openStore("lavender-leap"));
-introTrophyBtn.addEventListener("click", () => GameCenter.openLeaderboards());
 nameInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") startGameFromMenu();
 });
-modesScreen.querySelectorAll(".mode-btn").forEach((btn) => {
-  btn.addEventListener("click", () => startMode(btn.dataset.mode, btn.dataset.secs ? +btn.dataset.secs : undefined));
-});
 resultsAgainBtn.addEventListener("click", () => startMode("timetrial", world.trialSeconds));
-resultsModesBtn.addEventListener("click", showModes);
+resultsModesBtn.addEventListener("click", showStart);
 visitStoreBtn.addEventListener("click", () => GameCenter.openStore("lavender-leap"));
-visitStoreModesBtn.addEventListener("click", () => GameCenter.openStore("lavender-leap"));
 
 // Shared store integration: pause a live run while shopping, refresh wallet/skin
 // when it closes, and keep coins live as purchases happen.
@@ -1886,15 +1879,13 @@ window.addEventListener("gc:storeclose", async () => {
   if (storeWasRunning) { storeWasRunning = false; resumeGame(); }
 });
 // gc:wallet is handled by the hub helper (hub.onWallet -> applyUser).
-storeBackBtn.addEventListener("click", showModes);
+storeBackBtn.addEventListener("click", showStart);
 storeResumeBtn.addEventListener("click", resumeGame);
 reviveUseBtn.addEventListener("click", useRevive);
 reviveDeclineBtn.addEventListener("click", declineRevive);
 saveLevelBtn.addEventListener("click", saveHardLevel);
-modesLeaderboardBtn.addEventListener("click", () => GameCenter.openLeaderboards());
-document.querySelector("#modesBack").addEventListener("click", resumeGame);
 resultsLeaderboardBtn.addEventListener("click", () => GameCenter.openLeaderboards());
-lbBackBtn.addEventListener("click", showModes);
+lbBackBtn.addEventListener("click", showStart);
 lbResumeBtn.addEventListener("click", resumeGame);
 lbBoard.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
   lbState.board = b.dataset.board; syncLbSegs(); renderLeaderboard();
@@ -2040,6 +2031,6 @@ window.addEventListener("pagehide", () => {
   currentUser = r.data.username;
   playerName = r.data.username;
   buildAvatarPicker();
-  showIntro();
+  showStart();
 })();
 })();  // end IIFE (keeps game internals out of the global scope)

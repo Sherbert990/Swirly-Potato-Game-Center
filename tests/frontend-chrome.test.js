@@ -36,18 +36,11 @@ describe('Lavender Leap — index.html', () => {
     assert.match(html, /<script src="\/shared\/gamecenter\.js"><\/script>/);
   });
 
-  test('has the art-forward intro shell with the cover art + chrome', () => {
-    assert.match(html, /id="intro"/);
-    assert.match(html, /class="intro-art"[^>]*src="\/design\/hub\/lavender-cover\.png"/);
-    for (const id of ['introCoins', 'introTrophy', 'introPlay', 'introStore', 'introBest']) {
+  test('uses the shared start screen, keeping its own best score and Back to game', () => {
+    for (const id of ['startExtras', 'introBest']) {
       assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
     }
-  });
-
-  test('intro chrome uses Tabler icons + the coin glyph (no unicode marks)', () => {
-    assert.match(html, /ti ti-coin/);      // coin pill
-    assert.match(html, /ti ti-trophy/);    // leaderboards
-    assert.match(html, /ti ti-player-play/); // Play
+    assert.doesNotMatch(html, /id="modes"/);   // the old separate mode picker
     assert.doesNotMatch(html, /[✕☀⚙★▲]/);
   });
 
@@ -61,20 +54,14 @@ describe('Lavender Leap — index.html', () => {
 describe('Lavender Leap — game.js', () => {
   const js = read(LAV_JS);
 
-  test('wires the intro buttons', () => {
-    assert.match(js, /introPlayBtn\.addEventListener\("click", showModes\)/);
-    assert.match(js, /introStoreBtn\.addEventListener\("click", \(\) => GameCenter\.openStore\("lavender-leap"\)\)/);
-  });
-
-  test('boots into the intro after the shared-session gate', () => {
-    assert.match(js, /function showIntro\(\)/);
+  test('boots into the start screen after the shared-session gate', () => {
     assert.match(js, /if \(!r\.ok\) \{ location\.href = "\/";/); // redirect to hub when logged out
-    assert.match(js, /showIntro\(\);\s*\n\}\)\(\);/);            // boot calls showIntro, not showModes
+    assert.match(js, /showStart\(\);\s*\n\}\)\(\);/);
   });
 
   test('all leaderboard entry points open the shared SDK leaderboards', () => {
     const opens = js.match(/GameCenter\.openLeaderboards\(\)/g) || [];
-    assert.ok(opens.length >= 3, `expected >=3 openLeaderboards calls, got ${opens.length}`);
+    assert.ok(opens.length >= 1, `expected >=1 openLeaderboards calls, got ${opens.length}`);
     // The bespoke screen must no longer be opened by those buttons.
     assert.doesNotMatch(js, /addEventListener\("click", \(\) => openLeaderboard\(\)\)/);
   });
@@ -83,10 +70,6 @@ describe('Lavender Leap — game.js', () => {
     for (const sym of ['handleSignIn', 'handleCreate', 'showWelcome', 'signinInput', 'createInput']) {
       assert.ok(!js.includes(sym), `stale auth symbol present: ${sym}`);
     }
-  });
-
-  test('the intro coin pill stays in sync via updateCoinHud', () => {
-    assert.match(js, /introCoinsEl\) introCoinsEl\.textContent = wallet/);
   });
 
   test('the in-play level art is untouched (still pastel/wild)', () => {
