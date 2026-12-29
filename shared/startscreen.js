@@ -57,7 +57,7 @@
   .gcs-copy{position:relative;flex:1;display:flex;flex-direction:column;
     padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
   .gcs-eyebrow{color:var(--gcs-ink);font:600 13px Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase}
-  .gcs-title{font:700 clamp(38px,11vw,60px)/1.04 Fredoka,sans-serif;margin:4px 0 8px!important;text-wrap:balance}
+  .gcs-title{color:#f3f7ff;background:none;letter-spacing:normal;font:700 clamp(38px,11vw,60px)/1.04 Fredoka,sans-serif;margin:4px 0 8px!important;text-wrap:balance}
   .gcs-tag{font-weight:600;font-size:16px;line-height:1.45;color:rgba(243,247,255,.82);max-width:46ch}
   .gcs-back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;height:48px;margin-top:14px!important;padding:0 18px;border-radius:14px;
     color:#10131c;background:#f3f7ff;border:none;font-weight:600;font-size:16px}
@@ -198,7 +198,7 @@
     root.append(inner);
     // Keys pressed here are for these buttons, not for the game listening on window
     // (many games preventDefault() Space, which would stop it pressing a button).
-    ['keydown', 'keyup'].forEach((t) => root.addEventListener(t, (e) => e.stopPropagation()));
+    ['keydown', 'keyup'].forEach((t) => root.addEventListener(t, (e) => { if (!root.hidden) e.stopPropagation(); }));
     document.body.append(root);
 
     function lastMode() {

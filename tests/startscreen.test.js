@@ -15,7 +15,7 @@ const SDK = read('shared/gamecenter.js');
 const START = read('shared/startscreen.js');
 const catalog = JSON.parse(read('shared/catalog.json'));
 
-const MOVED = ['echo', 'dont-look-down', 'lavender-leap', 'archery-range'];
+const MOVED = ['echo', 'dont-look-down', 'lavender-leap', 'archery-range', 'fencing-riposte'];
 
 const MODES = [{ id: 'a', name: 'Mode <A>', blurb: 'first' }, { id: 'b', name: 'Mode B' }];
 
