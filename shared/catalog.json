@@ -39,7 +39,7 @@
       "name": "Don't Look Down",
       "cover": "/design/hub/dontlookdown-cover.png",
       "blurb": "An endless parkour game. One wrong look and it's all over.",
-      "chips": ["Endless", "Shatter", "Shifting"],
+      "chips": ["Classic", "Shatter", "Shifting"],
       "playColor": "p2",
       "theme": {"accent": "#38bdf8", "onAccent": "#0b2531", "ink": "#247ca3"},
       "play": "/games/dont-look-down/dont_look_down.html",

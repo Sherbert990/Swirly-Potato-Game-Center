@@ -15,6 +15,8 @@
  *     tagline: 'One or two sentences.',
  *     modes: [{ id: 'easy', name: 'Easy', blurb: 'What it is', icon: 'ti-leaf' }],
  *     extras: document.getElementById('x'),  // optional: the game's own options, shown under the modes
+ *     art: '/design/hub/my-scene.png',       // optional: used instead of the catalog cover (e.g. no baked-in title)
+ *     prefKey: 'myMode',                     // optional: where the last mode is remembered (to keep an existing key)
  *     onPlay: (modeId) => startGame(modeId), // screen is already hidden when this runs
  *   });
  *   start.show();   start.hide();
@@ -80,8 +82,9 @@
     .gcs-in{max-width:1180px;flex-direction:row;align-items:center;gap:clamp(24px,5vw,72px);
       padding:64px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left))}
     .gcs-top{position:fixed}
-    .gcs-art{flex:0 1 46%;height:auto;min-height:0;margin:0;aspect-ratio:1;max-height:calc(100vh - 110px);border-radius:26px;overflow:hidden;
+    .gcs-art{flex:0 1 46%;height:auto;min-height:0;margin:0;max-height:calc(100vh - 110px);border-radius:26px;overflow:hidden;
       border:1px solid rgba(var(--gc-accent-rgb),.45);box-shadow:0 0 60px rgba(var(--gc-accent-rgb),.2);transform:rotate(-1.2deg)}
+    .gcs-art img{height:auto;max-height:calc(100vh - 110px)}
     .gcs-art::after{display:none}
     .gcs-copy{flex:1 1 50%;min-width:0;padding:0}
     .gcs-title{font-size:clamp(34px,5.4vw,72px)}
@@ -91,7 +94,8 @@
     .gcs-in{align-items:flex-start;padding-top:54px;padding-left:max(64px,env(safe-area-inset-left))}
     .gcs-eyebrow,.gcs-tag{display:none}   /* short screen: the modes matter more */
     .gcs-title{margin-top:0!important}.gcs-modes{margin-top:8px}
-    .gcs-art{position:sticky;top:54px;flex-basis:34%;max-height:calc(100vh - 76px)}
+    .gcs-art{position:sticky;top:54px;flex-basis:34%}
+    .gcs-art,.gcs-art img{max-height:calc(100vh - 76px)}
   }
   @media(prefers-reduced-motion:reduce){.gcs button{transition:none}.gcs button:active{transform:none}}
   `;
@@ -108,7 +112,7 @@
   GC.startScreen = function (cfg) {
     const gc = GC.game(cfg.slug);
     const modes = cfg.modes || [];
-    const prefKey = 'startMode:' + cfg.slug;
+    const prefKey = cfg.prefKey || 'startMode:' + cfg.slug;
 
     if (!document.getElementById('gcs-css')) {
       const st = el('style'); st.id = 'gcs-css'; st.textContent = CSS; document.head.appendChild(st);
@@ -209,7 +213,7 @@
       if (!g) return;
       title.textContent = g.name;
       root.setAttribute('aria-label', g.name + ' start screen');
-      img.src = g.cover;
+      img.src = cfg.art || g.cover;
     });
 
     const api = {
