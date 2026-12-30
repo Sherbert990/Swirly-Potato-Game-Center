@@ -3,7 +3,7 @@ import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
@@ -75,13 +75,14 @@ def _personal_rows(db: OrmSession, user_id: int, game_id: int) -> list[dict]:
              "date": r.created_at.isoformat()} for r in rows]
 
 
-def _record_play(db: OrmSession, user_id: int, game_id: int, now: datetime.datetime) -> None:
-    """Count a run. Call once its Score row is committed and before pruning: the first
+def _record_play(db: OrmSession, user_id: int, game_id: int, now: datetime.datetime, runs: int = 1) -> None:
+    """Count a run (or several, the latest at `now`). Call once its Score row is committed and before pruning: the first
     count starts from the runs already saved (this one included), so players from before
     this table keep their progress. Commits on its own, so it can never cost a score."""
     def bump() -> int:
         return (db.query(GamePlay).filter_by(user_id=user_id, game_id=game_id)
-                .update({GamePlay.plays: GamePlay.plays + 1, GamePlay.last_played_at: now},
+                .update({GamePlay.plays: GamePlay.plays + runs,
+                         GamePlay.last_played_at: case((GamePlay.last_played_at > now, GamePlay.last_played_at), else_=now)},
                         synchronize_session=False))
     if not bump():
         saved = db.query(func.count(Score.id)).filter_by(user_id=user_id, game_id=game_id).scalar()
@@ -92,6 +93,18 @@ def _record_play(db: OrmSession, user_id: int, game_id: int, now: datetime.datet
         db.rollback()
         bump()
         db.commit()
+
+
+def _prune_scores(db: OrmSession, user_id: int, game_id: int) -> None:
+    """Bound the scores table: keep only this user's best N runs for this game."""
+    keep = [r.id for r in db.query(Score.id)
+            .filter_by(user_id=user_id, game_id=game_id)
+            .order_by(Score.score.desc(), Score.id.asc())
+            .limit(config.SCORES_KEEP_PER_GAME).all()]
+    (db.query(Score)
+       .filter(Score.user_id == user_id, Score.game_id == game_id, ~Score.id.in_(keep))
+       .delete(synchronize_session=False))
+    db.commit()
 
 
 @router.post("/score")
@@ -119,15 +132,7 @@ def submit_score(body: ScoreBody, user: User = Depends(auth.current_user), db: O
     db.refresh(user)
     row_id = row.id   # read now: the prune below may delete this very row
 
-    # Bound the scores table: keep only this user's best N runs for this game.
-    keep = [r.id for r in db.query(Score.id)
-            .filter_by(user_id=user.id, game_id=game.id)
-            .order_by(Score.score.desc(), Score.id.asc())
-            .limit(config.SCORES_KEEP_PER_GAME).all()]
-    (db.query(Score)
-       .filter(Score.user_id == user.id, Score.game_id == game.id, ~Score.id.in_(keep))
-       .delete(synchronize_session=False))
-    db.commit()
+    _prune_scores(db, user.id, game.id)
 
     newly = evaluate_achievements(db, user, game.slug, int(body.score))
     # Returns the refreshed wallet + this game's personal board for the game-over screen.
@@ -135,6 +140,59 @@ def submit_score(body: ScoreBody, user: User = Depends(auth.current_user), db: O
             "scores": _personal_rows(db, user.id, game.id),
             "currentId": row_id,
             "unlocked": newly}
+
+
+_last_claim_at: dict[int, datetime.datetime] = {}
+
+
+class ClaimRun(BaseModel):
+    game: str
+    score: int
+    at: int   # when it was played, ms since 1970
+
+
+class ClaimBody(BaseModel):
+    runs: list[ClaimRun]
+
+
+@router.post("/claim")
+def claim_guest_runs(body: ClaimBody, user: User = Depends(auth.current_user), db: OrmSession = Depends(get_db)):
+    """Move scores played as a guest into this account. The device reports them, so they
+    get the same caps as any score, never any coins, and a limit on how many and how old.
+    A run that doesn't fit is skipped, so one bad entry can't cost the player the rest."""
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    last = _last_claim_at.get(user.id)
+    if last and (now - last).total_seconds() < config.CLAIM_MIN_INTERVAL_SEC:
+        raise HTTPException(status_code=429, detail="Try again in a minute")
+    if len(body.runs) > config.CLAIM_MAX_RUNS:
+        raise HTTPException(status_code=422, detail="Too many scores")
+    _last_claim_at[user.id] = now
+
+    games = {g.slug: g for g in db.query(Game).filter(Game.slug.in_({r.game for r in body.runs})).all()}
+    now_ts = now.replace(tzinfo=datetime.timezone.utc).timestamp()
+    oldest = now_ts - config.CLAIM_MAX_AGE_DAYS * 86400
+    added: dict[str, list[tuple[int, datetime.datetime]]] = {}
+    for r in body.runs:
+        cap = SCORE_CAPS.get(r.game, config.MAX_SCORE)
+        if r.game not in games or not 0 <= r.score <= cap:
+            continue
+        at = min(r.at / 1000, now_ts)
+        if at < oldest:
+            continue
+        # Whole seconds, like the column: a repeat of a claim whose answer got lost must match.
+        when = datetime.datetime.fromtimestamp(int(at), datetime.timezone.utc).replace(tzinfo=None)
+        if db.query(Score.id).filter_by(user_id=user.id, game_id=games[r.game].id, score=r.score, created_at=when).first():
+            continue
+        db.add(Score(user_id=user.id, game_id=games[r.game].id, score=r.score, coins_earned=0, created_at=when))
+        added.setdefault(r.game, []).append((r.score, when))
+    db.commit()
+
+    unlocked = []
+    for slug, runs in added.items():
+        _record_play(db, user.id, games[slug].id, max(w for _, w in runs), len(runs))
+        _prune_scores(db, user.id, games[slug].id)
+        unlocked += evaluate_achievements(db, user, slug, max(s for s, _ in runs))
+    return {"added": sum(len(r) for r in added.values()), "unlocked": unlocked}
 
 
 @router.get("/home")

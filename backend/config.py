@@ -44,6 +44,12 @@ MAX_SCORE = 1_000_000         # fallback cap; per-board caps come from the catal
 SCORE_MIN_INTERVAL_SEC = 2    # basic rate limit between score posts per user
 SCORES_KEEP_PER_GAME = 50     # bound the scores table: keep each user's best N per game (>= personal board size 20)
 
+# Scores played without an account, handed over at sign-up (POST /api/claim). They come
+# from the player's own device, so: no coins, normal score caps, few, and recent.
+CLAIM_MAX_RUNS = 50
+CLAIM_MAX_AGE_DAYS = 30
+CLAIM_MIN_INTERVAL_SEC = 60
+
 # Login hardening (Phase 7): lock out brute-force after too many fails in a window.
 LOGIN_MAX_FAILS = 5
 LOGIN_WINDOW_SEC = 300

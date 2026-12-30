@@ -171,7 +171,9 @@ describe('index.html and offline', () => {
     const { document } = new JSDOM(html).window;
     const menu = document.getElementById('menu');
     for (const id of ['profileBtn', 'achBtn', 'shareBtn', 'tgl', 'musicBtn', 'settingsBtn', 'logoutBtn']) assert.ok(menu.querySelector('#' + id), id);
-    assert.equal(document.querySelector('.bar').children.length, 5);
+    const bar = [...document.querySelector('.bar').children];
+    assert.equal(bar.filter((e) => !e.hasAttribute('data-guest')).length, 5);
+    assert.equal(bar.filter((e) => !e.hasAttribute('data-signed')).length, 5);   // a guest gets Sign up where the coins go
   });
   test('panels are solid (no live blur)', () => assert.doesNotMatch(html, /backdrop-filter/));
   test('home.js and every scene picture are in the offline shell', () => {

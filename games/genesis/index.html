@@ -308,7 +308,7 @@
   <section class="screen" id="screen-home">
     <header class="top">
       <div class="brand"><h1>GENESIS</h1><span class="sub">Your Solar Systems</span></div>
-      <div class="who"><span class="dust">✦ <b id="dustHome">0</b></span><button class="ghost" id="galaxyBtn">🌌 Galaxy</button><button class="ghost" id="awardsBtn">🏆 Awards</button><button class="ghost" id="storeBtnHome">✦ Store</button><span>Signed in as <b id="whoName"></b></span><button class="ghost" id="logoutBtn">Sign out</button></div>
+      <div class="who"><span class="dust">✦ <b id="dustHome">0</b></span><button class="ghost" id="galaxyBtn">🌌 Galaxy</button><button class="ghost" id="awardsBtn">🏆 Awards</button><button class="ghost" id="storeBtnHome">✦ Store</button><span>Playing as <b id="whoName"></b></span><button class="ghost" id="logoutBtn" data-gc-logout>Sign out</button></div>
     </header>
     <div class="sectitle">Systems — <span id="sysCount"></span> of <span id="sysMax">2</span></div>
     <div class="syscards" id="sysCards"></div>
@@ -572,6 +572,7 @@ function starSpaceCost(count){ return count<FREE_SYSTEMS ? 0 : (STARSPACE_COST[c
 let WALLET=null;          // last /api/me user  {coins, items, ...}
 let pendingDust=0;        // colony/achievement earnings not yet banked to the wallet
 let dustFlushAt=0;
+let guestBanked=0;        // guests: best score saved on this device this visit
 function walletCoins(){ return WALLET ? (WALLET.coins||0) : 0; }
 function dustBalance(){ return Math.floor(walletCoins() + pendingDust); }   // optimistic display
 function itemQty(key){ return (WALLET && WALLET.items && WALLET.items[key]) || 0; }
@@ -590,6 +591,8 @@ function earnDust(amt){ if(amt>0){ pendingDust+=amt; updateDustUI(); } }
 // Bank earnings to the wallet in batches (score submitted = livable worlds terraformed).
 async function flushDust(force){
   if(pendingDust<1) return;
+  if(WALLET&&WALLET.guest){   // no coins without an account: keep the count on screen, save only the score
+    const n=livableWorlds().length; if(gc&&n>guestBanked){ guestBanked=n; gc.bank(n,0); } return; }
   const now=Date.now(); if(!force && now-dustFlushAt<8000) return;
   dustFlushAt=now;
   const gain=Math.min(Math.floor(pendingDust),1000);
@@ -929,11 +932,11 @@ function show(name){
    ============================================================ */
 let authMode='login';   // or 'create'
 function showSignInGate(){
-  // Genesis needs the hub account: the stardust wallet + saved galaxies live there.
-  const t=$('authTitle'); if(t)t.textContent='Sign in to play Genesis';
-  const l=$('authLede'); if(l)l.textContent='Genesis uses your hub account — your stardust wallet and saved galaxies live there.';
+  // Only shown when the server can't be reached; guests go straight in.
+  const t=$('authTitle'); if(t)t.textContent="Can't reach Genesis right now";
+  const l=$('authLede'); if(l)l.textContent='Check your internet connection, then try again from the hub.';
   const pf=$('profilePicker'); if(pf)pf.innerHTML='';
-  const uf=$('authForm'); if(uf)uf.innerHTML='<button class="primary" id="toHub">Go to the hub to sign in</button>';
+  const uf=$('authForm'); if(uf)uf.innerHTML='<button class="primary" id="toHub">Back to the hub</button>';
   const note=document.querySelector('#screen-auth .note'); if(note)note.style.display='none';
   const b=$('toHub'); if(b)b.onclick=()=>{ location.href='/'; };
   show('auth');
@@ -942,7 +945,7 @@ let loginTarget=null;
 function selectLogin(n){ loginTarget=n; }
 function escapeHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-function enter(name){ CURNAME=name; CUR=loadGalaxy(name); ensureMeta(CUR);
+function enter(name,key){ CURNAME=key||name; CUR=loadGalaxy(CURNAME); ensureMeta(CUR);
   applyOffline();                       // credit colony earnings from time away (reads old lastSeen)
   $('whoName').textContent=name; updateDustUI(); checkAchievements(); ensureMissions(); startColonyTick(); scheduleSave(); flushDust(true); show('home');
   startScreen.show(); }   // the shared start screen, over the home screen
@@ -1752,9 +1755,9 @@ $('musicToggle').onclick=()=>{ if(music){ stopMusic(); try{localStorage.setItem(
   window.addEventListener('beforeunload',()=>{ dbSave(); flushDust(true); });
   setInterval(dbSave,8000);
   // gc.onWallet keeps the wallet mirror fresh after shopping in the shared Store overlay.
-  // Sign-in is the hub's: enter with the logged-in account, else send them to the hub.
+  // Sign-in is the hub's. A guest's galaxy moves to their account when they sign up.
   const u = await refreshWallet();
-  if(u){ enter(u.username); } else { showSignInGate(); }
+  if(u){ enter(u.username, u.guest?'_guest':u.username); } else { showSignInGate(); }
 })();
 </script>
 </body>

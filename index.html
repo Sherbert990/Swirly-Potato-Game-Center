@@ -91,6 +91,13 @@ body{font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:#bfe3f7
 .menu{position:absolute;right:0;top:calc(100% + 10px);width:216px;padding:8px;z-index:20}
 .menu button{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:0 12px;border:none;border-radius:12px;background:none;color:var(--ink);font:700 15px/1 Nunito,sans-serif;cursor:pointer;text-align:left}
 .menu i{font-size:19px;color:var(--accent)}
+.nav.join{background:var(--accent);color:#fff;border-radius:12px;padding:0 16px}
+body.guest [data-signed],body:not(.guest) [data-guest]{display:none!important}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0 12px;color:var(--muted);font-weight:700;font-size:13px}.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}
+.guestBtn{background:none;color:var(--accent);border:2px solid var(--accent)}
+.guestNote{margin-top:8px;color:var(--muted);font-size:13px;text-align:center}
+@media(max-height:480px){.authCard{padding:10px 22px}.authCard input{margin:3px 0;padding:9px 13px}.authCard .btn{padding:10px;margin-top:6px}.authCard .err{min-height:0}.authCard .err:empty,.or,.guestNote{display:none}}
+#claimText{margin:0 0 14px;color:var(--muted);font-size:15px;line-height:1.45}
 .menu hr{border:none;border-top:1px solid var(--line);margin:6px 8px}
 /* featured game */
 .hero{position:relative;display:grid;grid-template-columns:1.25fr 1fr;gap:26px;padding:18px;min-height:380px}
@@ -215,6 +222,9 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <button class="btn" id="authSubmit">Sign in</button>
     <div class="err" id="authErr"></div>
     <button class="linkbtn" id="authToggle">New here? Create an account</button>
+    <div class="or">or</div>
+    <button class="btn guestBtn" id="authGuest"><i class="ti ti-player-play-filled" aria-hidden="true"></i> Play as a guest</button>
+    <div class="guestNote">Play now, sign in later. We'll keep your scores on this device.</div>
   </div>
 </div>
 
@@ -223,21 +233,24 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="man" viewBox="0 0 40 52"><circle cx="20" cy="8" r="6"/><path d="M20 14l-1 17M20 18l14-14M20 18L8 24M19 31L9 49M19 31l10 16"/></symbol></svg>
   <header class="bar sheet">
     <h1 class="logo ff"><span class="mark"><svg viewBox="0 0 40 52" aria-hidden="true"><use href="#man"/></svg></span><span class="name">The Stickmen Hub</span></h1>
-    <span class="coin"><i class="ti ti-coin" aria-hidden="true"></i><span id="coins">0</span><span class="sr"> coins</span></span>
+    <button class="nav join" id="joinBtn" data-guest>Sign up</button>
+    <span class="coin" data-signed><i class="ti ti-coin" aria-hidden="true"></i><span id="coins">0</span><span class="sr"> coins</span></span>
     <button class="nav" id="storeBtn" aria-label="Store"><i class="ti ti-shopping-bag" aria-hidden="true"></i><span>Store</span></button>
     <button class="nav" id="lbBtn" aria-label="Leaderboards"><i class="ti ti-trophy" aria-hidden="true"></i><span>Leaderboards</span></button>
     <div class="menuWrap">
       <button class="who" id="menuBtn" aria-expanded="false" aria-controls="menu"><span class="pav"></span><b id="who">player</b><span class="sr"> menu</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
       <div class="menu sheet" id="menu" hidden>
-        <button id="profileBtn"><i class="ti ti-user-circle" aria-hidden="true"></i> Profile</button>
+        <button id="menuJoin" data-guest><i class="ti ti-user-plus" aria-hidden="true"></i> Create account</button>
+        <button id="menuSignin" data-guest><i class="ti ti-login" aria-hidden="true"></i> Sign in</button>
+        <button id="profileBtn" data-signed><i class="ti ti-user-circle" aria-hidden="true"></i> Profile</button>
         <button id="achBtn"><i class="ti ti-medal" aria-hidden="true"></i> Achievements</button>
         <button id="shareBtn"><i class="ti ti-share" aria-hidden="true"></i> Share</button>
         <hr>
         <button id="tgl"></button>
         <button id="musicBtn"></button>
         <button id="settingsBtn"><i class="ti ti-settings" aria-hidden="true"></i> Settings</button>
-        <hr>
-        <button id="logoutBtn"><i class="ti ti-logout" aria-hidden="true"></i> Log out</button>
+        <hr data-signed>
+        <button id="logoutBtn" data-signed><i class="ti ti-logout" aria-hidden="true"></i> Log out</button>
       </div>
     </div>
   </header>
@@ -269,6 +282,15 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
   <div class="modalCard">
     <div class="modalHead"><span>Profile</span><button class="nav" id="profClose" aria-label="Close"><i class="ti ti-x"></i></button></div>
     <div id="profBody">Loading…</div>
+  </div>
+</div>
+
+<div id="claimModal" class="modal hidden" role="dialog" aria-labelledby="claimTitle">
+  <div class="modalCard">
+    <div class="modalHead"><span id="claimTitle"></span></div>
+    <p id="claimText"></p>
+    <button class="btn" id="claimYes">Add them to my account</button>
+    <button class="linkbtn" id="claimNo">They aren't mine, remove them</button>
   </div>
 </div>
 
@@ -397,7 +419,8 @@ let starter = STARTERS[0].key;
 let mode = 'login';
 function setMode(m){
   mode = m;
-  $('authSub').textContent = m==='signup' ? 'Create an account to start' : 'Sign in to play';
+  const kept = GameCenter.guest.runs().length;
+  $('authSub').textContent = m!=='signup' ? 'Sign in to play' : kept ? `Create an account to keep your ${kept === 1 ? 'score' : kept + ' scores'}` : 'Create an account to save scores and earn coins';
   $('authSubmit').textContent = m==='signup' ? 'Create account' : 'Sign in';
   $('authToggle').textContent = m==='signup' ? 'Already have an account? Sign in' : 'New here? Create an account';
   $('signupOnly').classList.toggle('hidden', m!=='signup');
@@ -415,7 +438,16 @@ async function doAuth(){
     ? await GameCenter.register({username, password, avatar: starter})
     : await GameCenter.login({username, password});
   if (!r.ok){ $('authErr').textContent = r.error || 'Something went wrong.'; return; }
+  let note = '';
+  if (mode === 'signup'){                       // everything played as a guest on this device is theirs
+    const c = await GameCenter.guest.claim(r.data.username);
+    if (c.ok && c.data.added) note = `${c.data.added === 1 ? 'Your score is' : c.data.added + ' scores are'} saved to your account!`;
+  }
+  $('authPass').value = '';
+  const next = GameCenter.guest.runs().length ? null : GameCenter.guest.takeNext();   // stay to ask about scores left here
+  if (next) { location.href = next; return; }
   showHub(r.data);
+  if (note) toast(note);
 }
 $('authSubmit').onclick = doAuth;
 $('authPass').addEventListener('keydown', e => { if(e.key==='Enter') doAuth(); });
@@ -423,14 +455,37 @@ $('authPass').addEventListener('keydown', e => { if(e.key==='Enter') doAuth(); }
 // ---- hub ----
 const home = HubHome({ featured: $('featured'), shelf: $('shelf'), count: $('gameCount'), recent: $('recent'), level: $('level'), thumbBar: $('thumbBar') });
 function showHub(user){
+  document.body.classList.toggle('guest', !!user.guest);
   $('authScreen').classList.add('hidden');
   $('hub').classList.remove('hidden');
   $('coins').textContent = user.coins ?? 0;
   $('who').textContent = user.username;
   myAvatar = user.avatarKey; myPfp = null; renderPavPfp();
   home.load(user);
+  if (user.guest) return;
   fetchPfp();   // show the custom profile picture in the header chip, if one is set
+  offerGuestRuns(user);
   if (user.dailyBonus) toast(`+${user.dailyBonus} coins · ${user.streak}-day streak!`);
+}
+// Signed in to an account that already existed: the scores on this device may be someone else's, so ask.
+function offerGuestRuns(user){
+  const n = GameCenter.guest.runs().length;
+  if (!n) return;
+  $('claimTitle').textContent = n === 1 ? 'Add this score?' : `Add these ${n} scores?`;
+  $('claimText').textContent = `${n === 1 ? 'One score was' : n + ' scores were'} played on this device without an account. Add ${n === 1 ? 'it' : 'them'} to ${user.username}?`;
+  $('claimYes').textContent = `Add ${n === 1 ? 'it' : 'them'} to my account`;
+  $('claimNo').textContent = n === 1 ? "It isn't mine, remove it" : "They aren't mine, remove them";
+  $('claimModal').classList.remove('hidden');
+  $('claimYes').onclick = async () => {
+    $('claimYes').disabled = true;
+    const r = await GameCenter.guest.claim(user.username);
+    $('claimYes').disabled = false;
+    if (!r.ok) { toast(r.error || 'Could not add them. Try again.'); return; }
+    $('claimModal').classList.add('hidden');
+    toast('Added to your account!');
+    home.load(user);
+  };
+  $('claimNo').onclick = () => { GameCenter.guest.forget(); $('claimModal').classList.add('hidden'); };
 }
 $('shareBtn').onclick = async () => {
   const url = location.origin;
@@ -441,7 +496,7 @@ $('achBtn').onclick = async () => {
   $('achList').textContent = 'Loading…';
   $('achModal').classList.remove('hidden');
   const r = await GameCenter.achievements();
-  if (!r.ok) { $('achList').textContent = 'Could not load achievements.'; return; }
+  if (!r.ok) { $('achList').textContent = GameCenter.guest.active() ? r.error : 'Could not load achievements.'; return; }
   const items = r.data || [];
   const done = items.filter(a => a.unlocked).length;
   $('achList').innerHTML =
@@ -565,12 +620,30 @@ async function renderProfile(){
 $('profileBtn').onclick = () => { $('profModal').classList.remove('hidden'); renderProfile(); };
 $('profClose').onclick = () => $('profModal').classList.add('hidden');
 $('profModal').onclick = (e) => { if (e.target.id === 'profModal') $('profModal').classList.add('hidden'); };
-function showAuth(){
-  home.stop();
+function showAuth(m){
+  setMode(m);
+  home.stop(); openMenu(false);
   $('hub').classList.add('hidden');
   $('authScreen').classList.remove('hidden');
 }
-$('logoutBtn').onclick = async () => { await GameCenter.logout(); showAuth(); };
+$('logoutBtn').onclick = async () => { await GameCenter.logout(); boot(); };
+$('joinBtn').onclick = $('menuJoin').onclick = () => showAuth('signup');
+$('menuSignin').onclick = () => showAuth('login');
+$('authGuest').onclick = () => {
+  GameCenter.guest.choose(true);
+  const next = GameCenter.guest.takeNext();
+  if (next) location.href = next; else boot();
+};
+// Every other "Create account" and "Sign in" button, here and in the games, links to these.
+function authFromLink(){
+  const m = { '#signup': 'signup', '#signin': 'login' }[location.hash];
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname);
+  if (!document.body.classList.contains('guest')) return false;
+  showAuth(m);
+  return true;
+}
+addEventListener('hashchange', authFromLink);
 $('settingsBtn').onclick = () => GameCenter.openSettings();
 $('storeBtn').onclick = () => GameCenter.openStore();   // defaults to last-opened game tab
 // Keep the hub coin count in sync when the player buys something in the store.
@@ -583,16 +656,22 @@ fetch('/version.json', {cache:'no-store'})
   .then(d => { if (d && d.version) document.getElementById('verBadge').textContent = 'v' + d.version; })
   .catch(() => { document.getElementById('verBadge').style.display = 'none'; });
 
-// ---- boot: already logged in? ----
-(async () => {
+// ---- boot: an account, or a guest ----
+async function boot(){
   const r = await GameCenter.me();
+  if (r.ok && r.data.guest) {
+    document.body.classList.add('guest');
+    if (authFromLink()) return;
+    if (!GameCenter.guest.chosen()) { showAuth('login'); return; }   // sign-in page first, guest button on it
+  }
   if (r.ok) { showHub(r.data); return; }
-  setMode('login'); showAuth();
-  if (r.status === 0 || r.status >= 500) {        // not signed out: we just couldn't ask
+  showAuth('login');
+  if (r.status === 0 || r.status >= 500) {        // we couldn't ask who this is
     $('authErr').textContent = "Can't reach the hub right now. Check your connection.";
     addEventListener('online', () => location.reload(), { once: true });
   }
-})();
+}
+boot();
 </script>
 </body>
 </html>
