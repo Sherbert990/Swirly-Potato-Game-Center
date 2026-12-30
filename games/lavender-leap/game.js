@@ -2014,6 +2014,7 @@ window.addEventListener("pagehide", () => {
   if (gc && runCoins > 0) {
     try {
       const { slug, score } = runSlugAndScore();
+      if (gc.guest) { GameCenter.guest.record(slug, score); return; }
       navigator.sendBeacon(
         "/api/score",
         new Blob([JSON.stringify({ game: slug, score: score | 0, coins: runCoins })],
@@ -2026,7 +2027,7 @@ window.addEventListener("pagehide", () => {
 (async () => {
   showScreen(null);  // hide the welcome screen immediately — no sign-in flash before the gate resolves
   const r = hub ? await hub.refresh() : { ok: false };
-  if (!r.ok) { location.href = "/"; return; }  // not logged in -> hub (shared SDK auth)
+  if (!r.ok) { location.href = "/"; return; }  // can't reach the server -> the hub says so
   applyUser(r.data);
   currentUser = r.data.username;
   playerName = r.data.username;

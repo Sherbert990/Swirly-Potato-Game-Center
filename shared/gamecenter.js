@@ -36,7 +36,7 @@
     --gc-scrim:rgba(6,8,20,.66); --gc-shadow:0 10px 40px rgba(0,0,0,.55);
   }`;
 
-  async function request(path, method, body) {
+  async function send(path, method, body) {
     const opts = { method: method || 'GET', credentials: 'same-origin' };
     if (body !== undefined) {
       opts.headers = { 'Content-Type': 'application/json' };
@@ -56,6 +56,186 @@
     }
     return { ok: true, status: res.status, data, error: null };
   }
+
+  // ===== Guests: play first, sign in later =====
+  // Without an account every game still works, unchanged: the SDK answers the same calls
+  // from this device. /api/me gives a guest player ({guest: true, username: 'Guest'}, no
+  // coins), scores go into localStorage, and signing up sends them to POST /api/claim.
+  // A guest never earns coins, so the wallet stays something only the server hands out.
+  const RUNS_KEY = 'gc:guest:runs', FLAG_KEY = 'gc:guest', AVATAR_KEY = 'gc:guest:avatar';
+  const MAX_GUEST_RUNS = 50;                    // the server takes this many at sign-up
+  let isGuest = false;                          // set by /api/me, or by a session that ran out
+  const memory = {};                            // stands in when localStorage is blocked
+  function stored(key) { try { const v = localStorage.getItem(key); if (v !== null) return v; } catch (e) {} return key in memory ? memory[key] : null; }
+  function store(key, val) {
+    memory[key] = val;
+    try { if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, val); } catch (e) {}
+    if (val === null) delete memory[key];
+  }
+  function guestRuns() {                        // [{id, game, score, at: ms}], oldest first
+    try { const r = JSON.parse(stored(RUNS_KEY)); return Array.isArray(r) ? r.filter((x) => x && x.game && x.score >= 0) : []; }
+    catch (e) { return []; }
+  }
+  function recordGuestRun(game, score) {
+    const runs = guestRuns(), run = { id: runs.reduce((m, r) => Math.max(m, r.id || 0), 0) + 1, game: String(game), score: Math.max(0, Math.floor(+score || 0)), at: Date.now() };
+    runs.push(run);
+    while (runs.length > MAX_GUEST_RUNS) {      // drop the oldest run that is nobody's best
+      const i = runs.findIndex((r) => runs.some((o) => o !== r && o.game === r.game && o.score >= r.score));
+      runs.splice(Math.max(0, i), 1);
+    }
+    store(RUNS_KEY, JSON.stringify(runs));
+    return run;
+  }
+  const personalRows = (game) => guestRuns().filter((r) => r.game === game).sort((a, b) => b.score - a.score || a.id - b.id).slice(0, 20)
+    .map((r) => ({ id: r.id, score: r.score, coins: 0, date: new Date(r.at).toISOString() }));
+  async function guestUser() {
+    const m = await loadCatalog();
+    const free = [].concat(...(m.games || []).map((g) => (g.avatars || []).filter((a) => !a.price).map((a) => a.key)));
+    const worn = stored(AVATAR_KEY);
+    return { guest: true, username: 'Guest', avatarKey: free.indexOf(worn) >= 0 ? worn : free[0] || null, coins: 0, showName: true,
+             ownedAvatars: free, items: {}, streak: 0, dailyBonus: 0 };
+  }
+  function guestHome() {
+    const by = {};
+    guestRuns().forEach((r) => {
+      const b = by[r.game] = by[r.game] || { board: r.game, best: 0, plays: 0, at: 0 };
+      b.best = Math.max(b.best, r.score); b.plays++; b.at = Math.max(b.at, r.at);
+    });
+    const boards = Object.values(by).sort((a, b) => b.at - a.at);
+    let xp = 10 * boards.reduce((n, b) => n + b.plays, 0), level = 1, need = 200;   // same sums as level_for() on the server
+    while (xp >= need) { xp -= need; level++; need += 100; }
+    return { boards: boards.map((b) => ({ board: b.board, best: b.best, plays: b.plays, lastPlayed: new Date(b.at).toISOString() })), level: { level, xp, need } };
+  }
+  // What a guest gets back for an account call. null: nothing special, ask the server.
+  async function guestAnswer(path, body) {
+    const ok = (data) => ({ ok: true, status: 200, data, error: null });
+    const no = (error) => ({ ok: false, status: 401, data: {}, error });
+    const p = path.split('?')[0];
+    if (p === '/api/me') return ok(await guestUser());
+    if (p === '/api/home') return ok(guestHome());
+    if (p === '/api/leaderboard/personal') return ok(personalRows(new URLSearchParams(path.split('?')[1]).get('game')));
+    if (p === '/api/score') {
+      const run = recordGuestRun(body.game, body.score);
+      if (run.score > 0) askToSave();
+      return ok({ wallet: await guestUser(), scores: personalRows(run.game), currentId: run.id, unlocked: [] });
+    }
+    if (p === '/api/profile' && body) {
+      const u = await guestUser();
+      if (body.username && body.username !== u.username) return no('Create an account to choose your name.');
+      if (body.avatar) {
+        if (u.ownedAvatars.indexOf(body.avatar) < 0) return no('Create an account to unlock that one.');
+        store(AVATAR_KEY, body.avatar);
+      }
+      return ok(await guestUser());
+    }
+    if (p === '/api/store/buy' || p === '/api/use') return no('Create an account to earn and spend coins.');
+    if (p === '/api/achievements') return no('Create an account to earn achievements.');
+    return null;
+  }
+  const AUTH_CALLS = ['/api/login', '/api/register', '/api/logout', '/api/claim'];
+  function setGuest(on) {
+    isGuest = on;
+    store(FLAG_KEY, on ? '1' : null);
+    if (on) onReady(() => document.querySelectorAll('[data-gc-logout]').forEach((b) => { b.textContent = 'Sign in'; b.title = 'Sign in to your account'; }));
+  }
+  function onReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  // Everyone without an account sees the sign-in page first, once per visit, and picks
+  // "Play as a guest" there. A game opened from a link sends them by way of that page.
+  const visit = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} } };
+  const choseGuest = () => visit.get('gc:guest:chosen') === '1';
+  function takeNext() {                          // the game they were on their way to, if any
+    const n = visit.get('gc:next'); visit.set('gc:next', null);
+    return n && n.indexOf('/games/') === 0 ? n : null;
+  }
+  async function request(path, method, body) {
+    const p = path.split('?')[0];
+    if (isGuest && p !== '/api/me' && AUTH_CALLS.indexOf(p) < 0) {
+      const a = await guestAnswer(path, body);
+      if (a) return a;
+    }
+    const r = await send(path, method, body);
+    if (AUTH_CALLS.indexOf(p) >= 0) { if (r.ok && p !== '/api/claim') { visit.set('gc:guest:chosen', null); if (p !== '/api/logout') setGuest(false); } return r; }
+    if (r.ok) { if (p === '/api/me') setGuest(false); return r; }
+    // 401: no account, or its session ran out (then this run waits here for the next sign-in).
+    // No connection: carry on as a guest only if that is what this device was already.
+    if (r.status === 401 || (r.status === 0 && stored(FLAG_KEY))) {
+      setGuest(true);
+      if (p === '/api/me' && !choseGuest() && location.pathname.indexOf('/games/') === 0) {
+        visit.set('gc:next', location.pathname + location.hash);
+        location.replace('/');
+        return new Promise(() => {});            // the page is leaving; don't start the game
+      }
+      return (await guestAnswer(path, body)) || r;
+    }
+    return r;
+  }
+  // Signing up or in from anywhere happens on the hub's own form.
+  function goAuth(mode) {
+    closeStore(); closeLb();
+    location.href = '/#' + (mode === 'signin' ? 'signin' : 'signup');
+  }
+  // Things a guest did that belong to the account they just made: worn colours and Genesis galaxies.
+  function moveGuestSaves(name) {
+    try {
+      Object.keys(localStorage).forEach((k) => {
+        const to = k.indexOf('gc:pref:_guest:') === 0 ? 'gc:pref:' + name + k.slice(14) : k === 'genesis_save__guest' ? 'genesis_save_' + name : null;
+        if (!to || localStorage.getItem(to) !== null) return;
+        localStorage.setItem(to, localStorage.getItem(k));
+        localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
+  async function claimGuestRuns(name) {
+    const runs = guestRuns();
+    if (runs.length) {
+      const r = await send('/api/claim', 'POST', { runs: runs.map((x) => ({ game: x.game, score: x.score, at: x.at })) });
+      if (!r.ok) return r;                       // still on the device: the hub offers again next time
+      store(RUNS_KEY, null);
+      moveGuestSaves(name);
+      return r;
+    }
+    moveGuestSaves(name);
+    return { ok: true, status: 200, data: { added: 0 }, error: null };
+  }
+
+  // "Save this score?" after a guest's run. Sits at the top, clear of the game-over
+  // buttons and touch controls, and leaves by itself. "Not now" keeps it away this visit.
+  let askEl = null, askTimer = null, askSince = 0, asked = false;
+  function hideAsk() { clearTimeout(askTimer); if (askEl) { askEl.remove(); askEl = null; } }
+  function askToSave() {
+    let quiet = false;
+    try { quiet = !!sessionStorage.getItem('gc:guest:quiet'); } catch (e) {}
+    const slug = global.GameCenter.pageGame(), g = ((CATALOG && CATALOG.games) || []).find((x) => x.slug === slug);
+    if (quiet || (asked && g && g.chipsAreModes === false)) return;   // an idle game has no "after a run": ask once
+    asked = true;
+    hideAsk();
+    askEl = document.createElement('div');
+    askEl.id = 'gc-save';
+    askEl.setAttribute('role', 'status');
+    askEl.style.cssText = 'position:fixed;top:max(10px,env(safe-area-inset-top));left:104px;right:10px;margin:0 auto;max-width:430px;z-index:99998;box-sizing:border-box;' +
+      'display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:11px 14px;border-radius:16px;background:var(--gc-panel);color:var(--gc-ink);border:1px solid var(--gc-line);' +
+      'box-shadow:var(--gc-shadow);font:600 13px/1.35 Nunito,system-ui,sans-serif;text-align:left';
+    const btn = 'min-height:44px;padding:0 14px;border-radius:12px;font:600 14px/1 Fredoka,sans-serif;cursor:pointer;border:1px solid ';
+    askEl.innerHTML = '<div style="flex:1 1 150px"><b style="display:block;font:700 16px/1.2 Fredoka,sans-serif">Save this score?</b>Create an account to keep it and earn coins.</div>' +
+      '<div style="display:flex;gap:8px"><button type="button" data-gc-join style="' + btn + 'var(--gc-accent);background:var(--gc-accent);color:var(--gc-on-accent)">Create account</button>' +
+      '<button type="button" data-quiet style="' + btn + 'var(--gc-line);background:var(--gc-chip);color:var(--gc-ink)">Not now</button></div>';
+    askEl.querySelector('[data-quiet]').onclick = () => { try { sessionStorage.setItem('gc:guest:quiet', '1'); } catch (e) {} hideAsk(); };
+    ['pointerdown', 'touchstart'].forEach((t) => askEl.addEventListener(t, (e) => e.stopPropagation()));   // not a tap on the game
+    if (innerHeight < 480) { askEl.style.margin = '0 0 0 auto'; askEl.style.maxWidth = '236px'; }   // phone on its side: beside the score
+    document.body.appendChild(askEl);
+    askSince = Date.now();
+    askTimer = setTimeout(hideAsk, 15000);
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest ? e.target : null; if (!t) return;
+    if (t.closest('[data-gc-join]')) { e.preventDefault(); e.stopPropagation(); goAuth('signup'); }
+    else if (isGuest && t.closest('[data-gc-logout]')) { e.preventDefault(); e.stopPropagation(); goAuth('signin'); }
+  }, true);
+  // Carrying on (Retry, Menu) closes it; taps left over from the run itself don't.
+  document.addEventListener('click', (e) => { if (askEl && !askEl.contains(e.target) && Date.now() - askSince > 1200) hideAsk(); }, true);
+  const joinNote = (text) => '<span style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:6px;border-radius:12px;border:1px solid var(--gc-line);background:var(--gc-chip);color:var(--gc-ink);font-size:14px">' +
+    text + ' <button type="button" data-gc-join style="min-height:44px;padding:0 14px;border-radius:12px;border:none;background:var(--gc-accent);color:var(--gc-on-accent);font:600 14px/1 Fredoka,sans-serif;cursor:pointer">Create account</button></span>';
 
   const lb = (game, scope) =>
     '/api/leaderboard/' + scope + '?game=' + encodeURIComponent(game);
@@ -78,6 +258,18 @@
     leaderboard: (game, scope) => request(lb(game, scope), 'GET'),       // scope: 'personal' | 'global'
     buy: (kind, key) => request('/api/store/buy', 'POST', { kind, key }),// kind: 'avatar' | 'item'
     use: (item) => request('/api/use', 'POST', { item }),
+    // guests: scores kept on this device until they sign up
+    guest: {
+      active: () => isGuest,
+      chosen: choseGuest,
+      choose: (on) => visit.set('gc:guest:chosen', on ? '1' : null),
+      takeNext,
+      runs: guestRuns,
+      record: recordGuestRun,                    // straight to the device, for pagehide where nothing async finishes
+      claim: claimGuestRuns,                     // (username) after signing up or in
+      forget: () => store(RUNS_KEY, null),
+    },
+    signUp: () => goAuth('signup'),
     achievements: (game) => request('/api/achievements' + (game ? '?game=' + encodeURIComponent(game) : ''), 'GET'),
   };
 
@@ -603,6 +795,7 @@
     const r = await GameCenter.me();
     if (!r.ok) { storeUser = null; renderStore(); storeMsg('Sign in to shop.'); return; }
     storeUser = r.data; setAuthUser(storeUser); storeMsg(''); renderStore();
+    if (storeUser.guest) storeEl.querySelector('[data-msg]').innerHTML = joinNote('Coins need an account.');
   }
   function closeStore() {
     if (storeEl) storeEl.style.display = 'none';
@@ -693,6 +886,7 @@
     const rows = r.data || [];
     if (!rows.length) { lbMsg(lbScope === 'personal' ? 'No runs yet — go play!' : 'No scores yet. Be the first!'); return; }
     lbMsg('');
+    if (isGuest) lbEl.querySelector('[data-msg]').innerHTML = joinNote(lbScope === 'personal' ? 'These runs are only on this device.' : 'Want your name up here?');
     list.innerHTML = rows.map((row, i) => {
       const rank = i + 1;
       const isMe = row.isMe || (lbMyName && row.username && row.username.toLowerCase() === lbMyName.toLowerCase());
@@ -713,6 +907,7 @@
         (isMe ? 'var(--gc-accent2)' : 'var(--gc-accent-ink)') + '">' + escapeHtml(board.unit(row.score)) + '</span></li>';
     }).join('');
   }
+  function closeLb() { if (lbEl) lbEl.style.display = 'none'; }
   function onLbClick(e) {
     const t = e.target;
     if (t === lbEl || (t.closest && t.closest('[data-close]'))) { lbEl.style.display = 'none'; return; }
@@ -737,7 +932,7 @@
     if (i < 0 && last) i = LB_BOARDS.findIndex((b) => b.game === last);
     selectLbBoard(i >= 0 ? i : Math.min(lbIdx, LB_BOARDS.length - 1));
     buildLb(); renderLb(); lbEl.style.display = 'block';
-    GameCenter.me().then((r) => { lbMyName = (r.ok && r.data && r.data.username) || null; loadLbList(); });
+    GameCenter.me().then((r) => { lbMyName = (r.ok && !r.data.guest && r.data.username) || null; loadLbList(); });
   }
   global.GameCenter.openLeaderboards = openLeaderboards;
 
@@ -745,7 +940,7 @@
   // Cosmetics are OWNED server-side; the *equipped* choice is a local pref. Namespace
   // it by the signed-in user so two accounts on one device don't share equips.
   let _authUser = null;
-  function setAuthUser(u) { if (u && u.username) _authUser = u.username; }
+  function setAuthUser(u) { if (u && u.username) _authUser = u.guest ? null : u.username; }
   function _prefKey(key) { return 'gc:pref:' + (_authUser || '_guest') + ':' + key; }
   global.GameCenter.getPref = function (key, dflt) {
     try {

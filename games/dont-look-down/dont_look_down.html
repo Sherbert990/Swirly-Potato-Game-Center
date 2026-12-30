@@ -109,7 +109,7 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
   <div id="ui"><div id="scoreDisplay">Height: 0m</div></div>
   <div id="gameButtons">
     <button class="gameBtn" id="gameProfileBtn">Profile</button>
-    <button class="gameBtn" id="gameLogoutBtn">Log out</button>
+    <button class="gameBtn" id="gameLogoutBtn" data-gc-logout>Log out</button>
   </div>
   <!-- Profile editing (rename / climber / privacy) over the shared sky plate. -->
   <div id="profileScreen" style="display:none">
@@ -156,7 +156,7 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
   </div>
 </div>
 <!-- Start screen: built by /shared/startscreen.js; these are the options only this game has.
-     Login lives once at the hub: if the player isn't signed in, the boot gate sends them there. -->
+     Login lives once at the hub; without an account the SDK plays them in as a guest. -->
 <div id="startExtras" hidden>
   <div class="boosts">
     <label class="toggleRow" id="hsRow"><input type="checkbox" id="useHeadStart"><span>Head Start +50m<small><b id="hsCount">0</b> owned</small></span></label>
@@ -165,7 +165,7 @@ canvas { display: block; width: 100%; height: 100%; background: #1a0b2e; }
     <label class="toggleRow" id="musicRow"><input type="checkbox" id="musicChk"><span>Music</span></label>
   </div>
   <div id="tjText">Double jump</div>
-  <div><span id="startUser"></span><button class="linkBtn" id="profileBtn" type="button">Profile</button><button class="linkBtn" id="logoutBtn" type="button">Log out</button></div>
+  <div><span id="startUser"></span><button class="linkBtn" id="profileBtn" type="button">Profile</button><button class="linkBtn" id="logoutBtn" data-gc-logout type="button">Log out</button></div>
 </div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
@@ -880,7 +880,7 @@ function refreshStartScreen() {
 }
 
 // Login/signup live once at the hub (the shared SDK auth). This game has no
-// bespoke auth screen — the boot gate redirects to the hub when not signed in.
+// bespoke auth screen, and nobody needs an account to play.
 
 // ---- Profile screen ----
 let profileAvatar = 0;
@@ -973,7 +973,7 @@ window.addEventListener('gc:storeclose', async () => {
 (async () => {
   const { ok, data } = await api('/api/me');
   if (ok) { currentUser = data; selectedAvatar = data.avatar; enterStartScreen(); }
-  else location.href = '/';  // not logged in -> hub (shared SDK auth)
+  else location.href = '/';  // can't reach the server -> the hub says so
 })();
 document.addEventListener('keydown', e => { keys[e.key]=true; if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); });
 document.addEventListener('keyup', e => { keys[e.key]=false; });

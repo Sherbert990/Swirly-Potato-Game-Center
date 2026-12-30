@@ -803,7 +803,6 @@
   function winLevel(){
     running = false; sfx.win();
     // Best-effort: record caves-cleared on the shared leaderboard + a few coins.
-    // No-ops when played outside the hub (not signed in).
     if (gc) { try { gc.bank(level, 3); } catch(e){} }   // caves-cleared board + a few coins
     markCleared(level);
     const last = level >= MAX_LEVEL;
@@ -919,12 +918,12 @@
   $('toMenu').onclick = showStart;
   $('lsBack').onclick = showStart;
 
-  // ---------- boot: account-gated like the other games ----------
+  // ---------- boot ----------
   syncPulseLabel();
   (async ()=>{
     if(gc){
       const r = await gc.refresh();                     // gc.onWallet applies coins/owned
-      if(!r || !r.ok){ location.href = '/'; return; }   // not signed in -> hub (shared SDK auth)
+      if(!r || !r.ok){ location.href = '/'; return; }   // can't reach the server -> the hub says so
     }
     start.show();
   })();

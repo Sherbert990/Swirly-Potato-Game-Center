@@ -155,6 +155,11 @@ draws everything below from `catalog.json` + `GET /api/home`:
 - **Bottom row**: "How it works" until the first score, then "Recently played" with
   Resume (`#mode=last`), and your level. Level comes from the server: 10 XP a run,
   50 XP an achievement.
+- **Guests** (plan step 5): the sign-in page comes first, with "Play as a guest" on it, once
+  per visit. `gamecenter.js` then answers the account calls from the device, so games need
+  no guest code: scores wait in localStorage, there are no coins, and each run offers
+  "Save this score?". Signing up moves the scores over (`POST /api/claim`: normal caps, no
+  coins, 50 runs, 30 days). Signing in to an existing account asks first.
 - **Phone**: its own layout, with the featured game's Play fixed under the thumb.
 - **Background:** `design/hub/background.png`, dimmed in dark mode.
 

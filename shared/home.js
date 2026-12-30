@@ -131,11 +131,11 @@
     `<li><a class="rp press" href="${esc(playUrl(g, 'last'))}" style="${colours(g)}" aria-label="Resume ${esc(g.name)}">
       <img src="${esc(g.scene || g.cover)}" alt=""><span class="meta"><b class="ff">${esc(g.name)}</b>
       <small>Best ${esc(s.text.charAt(0).toLowerCase() + s.text.slice(1))} · ${timeAgo(s.last, now)}</small><span class="res ff">Resume ${icon('player-play-filled')}</span></span></a></li>`).join('')}</ul>`;
-  function levelHtml(l, streak) {
+  function levelHtml(l, streak, guest) {
     return `<div class="big ff">Lv ${l.level}</div><div class="grow">
       <div>${l.xp} / ${l.need} XP to Level ${l.level + 1}</div>
       <div class="meter" role="progressbar" aria-label="Progress to Level ${l.level + 1}" aria-valuemin="0" aria-valuemax="${l.need}" aria-valuenow="${l.xp}"><i style="width:${Math.round(100 * l.xp / l.need)}%"></i></div>
-      <div class="sub">${icon('flame')} ${streak > 0 ? `${streak}-day streak · come back tomorrow to keep it` : 'Play every day to start a streak'}</div></div>`;
+      <div class="sub">${guest ? '<button type="button" class="again ff press" data-gc-join>Create an account</button> to keep your level' : icon('flame') + ' ' + (streak > 0 ? `${streak}-day streak · come back tomorrow to keep it` : 'Play every day to start a streak')}</div></div>`;
   }
   const problemHtml = (title, text) => `<div class="problem"><h3 class="ff">${title}</h3><p>${text}</p><button type="button" class="again ff press">Try again</button></div>`;
 
@@ -178,7 +178,7 @@
         const recent = games.filter((g) => stats[g.slug]).map((g) => ({ g, s: stats[g.slug] })).sort((a, b) => b.s.last - a.s.last).slice(0, 3);
         els.recent.innerHTML = recent.length ? recentHtml(recent, now) : howHtml();
         els.level.hidden = false;
-        els.level.innerHTML = levelHtml(res.data.level, user.streak || 0);
+        els.level.innerHTML = levelHtml(res.data.level, user.streak || 0, user.guest);
       }
       [els.featured, els.shelf, els.recent, els.level].forEach((e) => e.removeAttribute('aria-busy'));
     }
