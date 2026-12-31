@@ -252,11 +252,11 @@
     _request: request,
 
     // account
-    register: (body) => request('/api/register', 'POST', body),          // {username,password,avatar,age,email}
+    register: (body) => request('/api/register', 'POST', body),          // {username,password,avatar,over13,email}
     login: (body) => request('/api/login', 'POST', body),                // {username,password}
     logout: () => request('/api/logout', 'POST', {}),
     me: () => request('/api/me', 'GET'),
-    signupOptions: () => request('/api/signup-options', 'GET'),          // {email: sign-up asks for an age, and an email from 13 up}
+    signupOptions: () => request('/api/signup-options', 'GET'),          // {email: sign-up asks under 13 or not, and an email from 13 up}
     sendEmailCode: (email) => request('/api/email/send', 'POST', { email }),   // email only to correct it
     verifyEmail: (code) => request('/api/email/verify', 'POST', { code }),
     home: () => request('/api/home', 'GET'),                             // {boards:[{board,best,plays,lastPlayed}], level}

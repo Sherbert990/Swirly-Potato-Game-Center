@@ -19,8 +19,8 @@ def outbox(monkeypatch):
     emails._sent.clear()
 
 
-def reg(client, u="Mailer", age=20, **extra):
-    return client.post("/api/register", json={"username": u, "password": "hunter2", "age": age, **extra})
+def reg(client, u="Mailer", over13=True, **extra):
+    return client.post("/api/register", json={"username": u, "password": "hunter2", "over13": over13, **extra})
 
 
 def row(db, name="Mailer"):
@@ -44,18 +44,15 @@ def test_email_needed_when_on(client, outbox, bad):
     assert reg(client, email=bad).status_code == 422 and not outbox
 
 
-@pytest.mark.parametrize("bad", [None, "", "ten", 0, -3, 121])
-def test_age_needed_when_on(client, outbox, bad):
-    assert reg(client, age=bad, email="kid@example.com").status_code == 422 and not outbox
+def test_age_group_needed_when_on(client, outbox):
+    assert reg(client, over13=None, email="kid@example.com").status_code == 422 and not outbox
 
 
 def test_under_13_signs_up_without_an_email(client, outbox, db_session):
-    r = reg(client, "Kid", age=12, email="kid@example.com")
+    r = reg(client, "Kid", over13=False, email="kid@example.com")
     assert r.status_code == 200 and r.json()["email"] is None
     assert not outbox and db_session.query(UserEmail).count() == 0           # a sent-along email isn't kept
     assert client.post("/api/score", json={"game": "echo", "score": 3, "coins": 1}).status_code == 200
-    assert reg(client, "Teen", age=13).status_code == 422                     # 13: email needed
-    assert reg(client, "Teen", age=13, email="teen@example.com").status_code == 200
 
 
 def test_play_first_then_verify(client, outbox):

@@ -24,8 +24,8 @@ session cookies "just work" on the Railway domain over HTTPS.
   appears on the leaderboard.
 
 ## Email at sign-up
-Off until both variables below are set. Then new players give their age (used once, never
-stored). From 13 up they also give an email, can play right away, and have 7 days to type in
+Off until both variables below are set. Then new players pick Under 13 or 13 or older
+(never stored). From 13 up they also give an email, can play right away, and have 7 days to type in
 the code we send. Under 13 it's just a username and password. Older accounts aren't asked.
 1. Make a [Resend](https://resend.com) account, add a domain and put its DNS records in place.
 2. In Railway → Variables set `RESEND_API_KEY` and `EMAIL_FROM`

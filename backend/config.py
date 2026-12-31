@@ -58,7 +58,6 @@ LOGIN_WINDOW_SEC = 300
 # can't send a code to. Codes go out through Resend's HTTPS API (https://resend.com).
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 EMAIL_FROM = os.getenv("EMAIL_FROM", "")   # e.g. The Stickmen Hub <hello@example.com>, on a domain verified at Resend
-EMAIL_MIN_AGE = 13             # younger players sign up with just a username and password
 EMAIL_VERIFY_DAYS = 7          # play right away, verify within this long
 EMAIL_CODE_MINUTES = 60
 EMAIL_CODE_TRIES = 5           # wrong guesses before a new code is needed

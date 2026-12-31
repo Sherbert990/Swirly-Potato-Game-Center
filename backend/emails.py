@@ -29,14 +29,6 @@ def clean(raw: Optional[str]) -> str:
     return email
 
 
-def needs_email(age: Optional[int]) -> bool:
-    """Whether a new player is old enough to be asked for an email. The age is only used
-    for this answer: it is never stored or logged."""
-    if age is None or not 1 <= age <= 120:
-        raise HTTPException(status_code=422, detail="Enter your age")
-    return age >= config.EMAIL_MIN_AGE
-
-
 def _hash(user_id: int, code: str) -> str:
     return hmac.new(config.SECRET_KEY.encode(), f"{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
