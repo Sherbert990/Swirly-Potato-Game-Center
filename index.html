@@ -97,7 +97,10 @@ body.guest [data-signed],body:not(.guest) [data-guest]{display:none!important}
 .guestBtn{background:none;color:var(--accent);border:2px solid var(--accent)}
 .guestNote{margin-top:8px;color:var(--muted);font-size:13px;text-align:center}
 @media(max-height:480px){.authCard{padding:10px 22px}.authCard input{margin:3px 0;padding:9px 13px}.authCard .btn{padding:10px;margin-top:6px}.authCard .err{min-height:0}.authCard .err:empty,.or,.guestNote{display:none}}
-#claimText{margin:0 0 14px;color:var(--muted);font-size:15px;line-height:1.45}
+.verifyBar{display:flex;align-items:center;gap:12px;padding:10px 14px;font-weight:700}.verifyBar[hidden],#verifyModal [hidden]{display:none}
+.verifyBar>i{font-size:22px;color:var(--accent)}.verifyBar span{flex:1}.verifyBar button{min-height:44px;border:none;cursor:pointer;font:700 15px/1 Nunito,sans-serif}
+#verifyInput{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
+#verifyText,#claimText{margin:0 0 14px;color:var(--muted);font-size:15px;line-height:1.45}
 .menu hr{border:none;border-top:1px solid var(--line);margin:6px 8px}
 /* featured game */
 .hero{position:relative;display:grid;grid-template-columns:1.25fr 1fr;gap:26px;padding:18px;min-height:380px}
@@ -216,6 +219,8 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <input id="authUser" placeholder="Username" autocomplete="username" maxlength="32">
     <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
     <div id="signupOnly" class="hidden">
+      <div id="emailRow" hidden><input id="authEmail" type="email" placeholder="Email" aria-label="Email" aria-describedby="emailNote" autocomplete="email" maxlength="254">
+        <div class="guestNote" id="emailNote">We'll email you a code to verify it. Other players only see your username.</div></div>
       <label>Pick a starter</label>
       <div class="starters" id="starters"></div>
     </div>
@@ -255,6 +260,8 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     </div>
   </header>
 
+  <div class="verifyBar sheet" id="verifyBar" role="status" hidden><i class="ti ti-mail" aria-hidden="true"></i><span id="verifyBarText"></span><button class="nav join" id="verifyOpen">Verify email</button></div>
+
   <main style="display:contents">
     <section class="hero sheet" id="featured" aria-label="Featured game" aria-busy="true"><span class="wait"></span><span class="wait"></span></section>
     <section aria-labelledby="allGames">
@@ -283,6 +290,19 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <div class="modalHead"><span>Profile</span><button class="nav" id="profClose" aria-label="Close"><i class="ti ti-x"></i></button></div>
     <div id="profBody">Loading…</div>
   </div>
+</div>
+
+<div id="verifyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
+  <form class="modalCard" id="verifyForm" novalidate>
+    <div class="modalHead"><span id="verifyTitle">Verify your email</span><button type="button" class="nav" id="verifyClose" aria-label="Close"><i class="ti ti-x"></i></button></div>
+    <p id="verifyText"></p>
+    <input id="verifyInput">
+    <div class="err" id="verifyErr" role="alert"></div>
+    <button class="btn" id="verifyGo"></button>
+    <button type="button" class="linkbtn" id="verifyAgain">Send a new code</button>
+    <button type="button" class="linkbtn" id="verifyChange"></button>
+    <button type="button" class="linkbtn" id="verifyLogout">Log out</button>
+  </form>
 </div>
 
 <div id="claimModal" class="modal hidden" role="dialog" aria-labelledby="claimTitle">
@@ -426,6 +446,7 @@ function setMode(m){
   $('signupOnly').classList.toggle('hidden', m!=='signup');
   $('authPass').autocomplete = m==='signup' ? 'new-password' : 'current-password';
   $('authErr').textContent = '';
+  if (m==='signup') GameCenter.signupOptions().then(r => { $('emailRow').hidden = !(r.ok && r.data.email); });
 }
 $('authToggle').onclick = () => setMode(mode==='signup'?'login':'signup');
 
@@ -434,8 +455,10 @@ async function doAuth(){
   const password = $('authPass').value;
   $('authErr').textContent = '';
   if (!username || !password){ $('authErr').textContent='Enter a username and password.'; return; }
+  const email = $('emailRow').hidden ? undefined : $('authEmail').value.trim();
+  if (mode==='signup' && email === ''){ $('authErr').textContent='Enter your email.'; return; }
   const r = mode==='signup'
-    ? await GameCenter.register({username, password, avatar: starter})
+    ? await GameCenter.register({username, password, avatar: starter, email})
     : await GameCenter.login({username, password});
   if (!r.ok){ $('authErr').textContent = r.error || 'Something went wrong.'; return; }
   let note = '';
@@ -444,6 +467,7 @@ async function doAuth(){
     if (c.ok && c.data.added) note = `${c.data.added === 1 ? 'Your score is' : c.data.added + ' scores are'} saved to your account!`;
   }
   $('authPass').value = '';
+  if (r.data.email && r.data.email.locked) { boot(); return; }
   const next = GameCenter.guest.runs().length ? null : GameCenter.guest.takeNext();   // stay to ask about scores left here
   if (next) { location.href = next; return; }
   showHub(r.data);
@@ -461,12 +485,59 @@ function showHub(user){
   $('coins').textContent = user.coins ?? 0;
   $('who').textContent = user.username;
   myAvatar = user.avatarKey; myPfp = null; renderPavPfp();
+  setVerify(user.email);
   home.load(user);
   if (user.guest) return;
   fetchPfp();   // show the custom profile picture in the header chip, if one is set
   offerGuestRuns(user);
   if (user.dailyBonus) toast(`+${user.dailyBonus} coins · ${user.streak}-day streak!`);
 }
+// ---- verify the email given at sign-up: a banner until it's done, and after the last day nothing else first ----
+let toVerify = null, changing = false;
+function setVerify(e){
+  toVerify = e || null;
+  $('verifyBar').hidden = !toVerify;
+  if (toVerify) $('verifyBarText').textContent = `Verify your email to keep your account. ${toVerify.daysLeft <= 1 ? 'Last day' : toVerify.daysLeft + ' days left'}`;
+}
+function drawVerify(change){
+  changing = change;
+  const i = $('verifyInput');
+  $('verifyText').textContent = change ? 'Which email should we send the code to?'
+    : (toVerify.locked ? 'Your 7 days are up, so verify your email to keep playing. Your scores and coins are safe. ' : '') + `Enter the 6-digit code we sent to ${toVerify.address}. If it isn't there, check your spam folder.`;
+  i.value = change ? toVerify.address : '';
+  i.type = change ? 'email' : 'text'; i.inputMode = change ? 'email' : 'numeric';
+  i.autocomplete = change ? 'email' : 'one-time-code'; i.maxLength = change ? 254 : 7;
+  i.setAttribute('aria-label', change ? 'Email' : '6-digit code');
+  $('verifyGo').textContent = change ? 'Send code' : 'Verify';
+  $('verifyAgain').hidden = change;
+  $('verifyChange').textContent = change ? 'Back' : 'Use a different email';
+  $('verifyClose').hidden = toVerify.locked; $('verifyLogout').hidden = !toVerify.locked;
+  $('verifyErr').textContent = '';
+}
+function openVerify(){ drawVerify(false); $('verifyModal').classList.remove('hidden'); $('verifyInput').focus(); }
+const closeVerify = () => $('verifyModal').classList.add('hidden');
+async function sendCode(email){
+  $('verifyErr').textContent = '';
+  const r = await GameCenter.sendEmailCode(email);
+  if (!r.ok){ $('verifyErr').textContent = r.error || 'Something went wrong.'; return; }
+  setVerify(r.data.email); drawVerify(false); toast('Code sent!');
+}
+$('verifyForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const v = $('verifyInput').value.trim();
+  if (changing) { sendCode(v); return; }
+  if (!v){ $('verifyErr').textContent = 'Enter the code from the email.'; return; }
+  const r = await GameCenter.verifyEmail(v);
+  if (!r.ok){ $('verifyErr').textContent = r.error || 'Something went wrong.'; return; }
+  const was = toVerify.locked;
+  setVerify(null); closeVerify(); toast('Email verified!');
+  if (was) boot();
+};
+$('verifyOpen').onclick = openVerify;
+$('verifyClose').onclick = closeVerify;
+$('verifyAgain').onclick = () => sendCode();
+$('verifyChange').onclick = () => drawVerify(!changing);
+$('verifyLogout').onclick = async () => { await GameCenter.logout(); closeVerify(); setVerify(null); boot(); };
 // Signed in to an account that already existed: the scores on this device may be someone else's, so ask.
 function offerGuestRuns(user){
   const n = GameCenter.guest.runs().length;
@@ -663,6 +734,10 @@ async function boot(){
     document.body.classList.add('guest');
     if (authFromLink()) return;
     if (!GameCenter.guest.chosen()) { showAuth('login'); return; }   // sign-in page first, guest button on it
+  }
+  if (r.ok && r.data.email && r.data.email.locked) {
+    $('authScreen').classList.add('hidden'); $('hub').classList.add('hidden');
+    setVerify(r.data.email); openVerify(); return;
   }
   if (r.ok) { showHub(r.data); return; }
   showAuth('login');

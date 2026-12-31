@@ -62,7 +62,7 @@ def clear_session_cookie(resp: Response) -> None:
                     secure=config.COOKIE_SECURE, samesite=config.COOKIE_SAMESITE, path="/")
 
 
-def current_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
+def session_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
     """The ONLY way a request gets a user identity. No client-supplied user id is ever trusted."""
     token = request.cookies.get("sid")
     if not token:
@@ -73,4 +73,14 @@ def current_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
     user = db.get(User, s.user_id)
     if not user:
         raise HTTPException(status_code=401, detail="Not logged in")
+    return user
+
+
+def current_user(user: User = Depends(session_user), db: OrmSession = Depends(get_db)) -> User:
+    """session_user, but an account whose time to verify its email has passed has to do that
+    first. Only /api/me and the email routes use session_user directly."""
+    from . import emails
+    todo = emails.status(db, user.id)
+    if todo and todo["locked"]:
+        raise HTTPException(status_code=403, detail="Verify your email to keep playing")
     return user

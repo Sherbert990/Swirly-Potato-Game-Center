@@ -156,7 +156,14 @@
     }
     const r = await send(path, method, body);
     if (AUTH_CALLS.indexOf(p) >= 0) { if (r.ok && p !== '/api/claim') { visit.set('gc:guest:chosen', null); if (p !== '/api/logout') setGuest(false); } return r; }
-    if (r.ok) { if (p === '/api/me') setGuest(false); return r; }
+    if (r.ok) {
+      if (p === '/api/me') setGuest(false);
+      if (p === '/api/me' && r.data.email && r.data.email.locked && location.pathname.indexOf('/games/') === 0) {
+        location.replace('/');                   // the hub asks for the code
+        return new Promise(() => {});
+      }
+      return r;
+    }
     // 401: no account, or its session ran out (then this run waits here for the next sign-in).
     // No connection: carry on as a guest only if that is what this device was already.
     if (r.status === 401 || (r.status === 0 && stored(FLAG_KEY))) {
@@ -245,10 +252,13 @@
     _request: request,
 
     // account
-    register: (body) => request('/api/register', 'POST', body),          // {username,password,avatar}
+    register: (body) => request('/api/register', 'POST', body),          // {username,password,avatar,email}
     login: (body) => request('/api/login', 'POST', body),                // {username,password}
     logout: () => request('/api/logout', 'POST', {}),
     me: () => request('/api/me', 'GET'),
+    signupOptions: () => request('/api/signup-options', 'GET'),          // {email: must sign-up ask for one}
+    sendEmailCode: (email) => request('/api/email/send', 'POST', { email }),   // email only to correct it
+    verifyEmail: (code) => request('/api/email/verify', 'POST', { code }),
     home: () => request('/api/home', 'GET'),                             // {boards:[{board,best,plays,lastPlayed}], level}
     setProfile: (body) => request('/api/profile', 'POST', body),         // {username?,avatar?,showName?}
 

@@ -3,13 +3,13 @@ import re
 import time
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session as OrmSession
 
 from ..db import get_db
 from ..models import User, Avatar, UserAvatar, UserPfp
-from .. import auth, config
+from .. import auth, config, emails
 from ._common import public_user, me_payload
 
 router = APIRouter(prefix="/api")
@@ -34,11 +34,20 @@ class RegisterBody(BaseModel):
     username: str
     password: str
     avatar: Optional[str] = None  # avatarKey
+    email: Optional[str] = None   # needed when config.email_on()
 
 
 class LoginBody(BaseModel):
     username: str
     password: str
+
+
+class EmailBody(BaseModel):
+    email: Optional[str] = None  # a corrected address; None sends to the one we have
+
+
+class CodeBody(BaseModel):
+    code: str
 
 
 class ProfileBody(BaseModel):
@@ -61,9 +70,10 @@ def _validate_password(pw: str) -> None:
 
 
 @router.post("/register")
-def register(body: RegisterBody, response: Response, db: OrmSession = Depends(get_db)):
+def register(body: RegisterBody, response: Response, tasks: BackgroundTasks, db: OrmSession = Depends(get_db)):
     name = _validate_username(body.username)
     _validate_password(body.password)
+    email = emails.clean(body.email) if config.email_on() else None
     key = name.lower()
     if db.query(User).filter_by(username_key=key).first():
         raise HTTPException(status_code=409, detail="Username taken")
@@ -77,12 +87,16 @@ def register(body: RegisterBody, response: Response, db: OrmSession = Depends(ge
         first_free = db.query(Avatar).filter(Avatar.price == 0).order_by(Avatar.key).first()
         avatar_key = first_free.key if first_free else None
 
-    user = User(username=name, username_key=key,
-                password_hash=auth.hash_password(body.password),
+    password_hash = auth.hash_password(body.password)
+    if email:
+        emails.check_address_rate(email)   # last, so a taken name doesn't use up a code
+    user = User(username=name, username_key=key, password_hash=password_hash,
                 current_avatar_key=avatar_key)
     db.add(user)
     db.commit()
     db.refresh(user)
+    if email:
+        tasks.add_task(emails.send_code, email, emails.new_code(db, user.id, email))
 
     token = auth.create_session(db, user.id)
     auth.set_session_cookie(response, token)
@@ -114,8 +128,31 @@ def logout(request: Request, response: Response, db: OrmSession = Depends(get_db
 
 
 @router.get("/me")
-def me(user: User = Depends(auth.current_user), db: OrmSession = Depends(get_db)):
+def me(user: User = Depends(auth.session_user), db: OrmSession = Depends(get_db)):
     return me_payload(db, user)
+
+
+@router.get("/signup-options")
+def signup_options():
+    return {"email": config.email_on()}
+
+
+@router.post("/email/send")
+def email_send(body: EmailBody, user: User = Depends(auth.session_user), db: OrmSession = Depends(get_db)):
+    todo = emails.status(db, user.id)
+    if not todo:
+        raise HTTPException(status_code=409, detail="There is no email to verify")
+    email = emails.clean(body.email) if body.email else todo["address"]
+    emails.check_rate(user.id, email)
+    if not emails.send_code(email, emails.new_code(db, user.id, email)):
+        raise HTTPException(status_code=502, detail="We couldn't send the email. Try again in a minute")
+    return {"email": emails.status(db, user.id)}
+
+
+@router.post("/email/verify")
+def email_verify(body: CodeBody, user: User = Depends(auth.session_user), db: OrmSession = Depends(get_db)):
+    emails.verify(db, user.id, body.code)
+    return {"email": emails.status(db, user.id)}
 
 
 @router.post("/profile")
