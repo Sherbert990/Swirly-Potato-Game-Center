@@ -219,7 +219,7 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <input id="authUser" placeholder="Username" autocomplete="username" maxlength="32">
     <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
     <div id="signupOnly" class="hidden">
-      <div id="bdayRow" hidden><label for="authBday">Birthday</label><input id="authBday" type="date" min="1900-01-01" autocomplete="bday"></div>
+      <div id="ageRow" hidden><input id="authAge" placeholder="How old are you?" aria-label="How old are you?" inputmode="numeric" maxlength="3" autocomplete="off"></div>
       <div id="emailRow" hidden><input id="authEmail" type="email" placeholder="Email" aria-label="Email" aria-describedby="emailNote" autocomplete="email" maxlength="254">
         <div class="guestNote" id="emailNote">We'll email you a code to verify it. Other players only see your username.</div></div>
       <label>Pick a starter</label>
@@ -447,15 +447,12 @@ function setMode(m){
   $('signupOnly').classList.toggle('hidden', m!=='signup');
   $('authPass').autocomplete = m==='signup' ? 'new-password' : 'current-password';
   $('authErr').textContent = '';
-  if (m==='signup') GameCenter.signupOptions().then(r => { $('bdayRow').hidden = !(r.ok && r.data.email); askEmail(); });
+  if (m==='signup') GameCenter.signupOptions().then(r => { $('ageRow').hidden = !(r.ok && r.data.email); askEmail(); });
 }
-// From 13 up we ask for an email. The server decides the same way, and nobody keeps the birthday.
-function askEmail(){
-  const d = $('authBday').value.split('-').map(Number), now = new Date();
-  const old = d.length === 3 && d[0] >= 1900 && Date.UTC(d[0] + 13, d[1] - 1, d[2]) <= now.getTime();
-  $('emailRow').hidden = $('bdayRow').hidden || !old;
-}
-$('authBday').addEventListener('input', askEmail);
+// From 13 up we ask for an email. The server decides the same way, and nobody keeps the age.
+const typedAge = () => { const v = $('authAge').value.trim(); return /^\d{1,3}$/.test(v) && +v >= 1 && +v <= 120 ? +v : null; };
+function askEmail(){ $('emailRow').hidden = $('ageRow').hidden || !(typedAge() >= 13); }
+$('authAge').addEventListener('input', askEmail);
 $('authToggle').onclick = () => setMode(mode==='signup'?'login':'signup');
 
 async function doAuth(){
@@ -463,12 +460,12 @@ async function doAuth(){
   const password = $('authPass').value;
   $('authErr').textContent = '';
   if (!username || !password){ $('authErr').textContent='Enter a username and password.'; return; }
-  const birthday = $('bdayRow').hidden ? undefined : $('authBday').value;
-  if (mode==='signup' && birthday === ''){ $('authErr').textContent='Enter your birthday.'; return; }
+  const age = $('ageRow').hidden ? undefined : typedAge();
+  if (mode==='signup' && age === null){ $('authErr').textContent='Enter your age as a number.'; return; }
   const email = $('emailRow').hidden ? undefined : $('authEmail').value.trim();
   if (mode==='signup' && email === ''){ $('authErr').textContent='Enter your email.'; return; }
   const r = mode==='signup'
-    ? await GameCenter.register({username, password, avatar: starter, birthday, email})
+    ? await GameCenter.register({username, password, avatar: starter, age, email})
     : await GameCenter.login({username, password});
   if (!r.ok){ $('authErr').textContent = r.error || 'Something went wrong.'; return; }
   let note = '';
