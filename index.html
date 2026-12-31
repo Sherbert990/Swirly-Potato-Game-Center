@@ -16,7 +16,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#7d2ae8">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="icon" href="/assets/icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/tab-64.png">
 
 <!-- Fonts are self-hosted (assets/fonts) so the look never depends on Google's CDN -->
 <link href="/assets/fonts/fonts.css" rel="stylesheet">
@@ -97,6 +97,11 @@ body.guest [data-signed],body:not(.guest) [data-guest]{display:none!important}
 .guestBtn{background:none;color:var(--accent);border:2px solid var(--accent)}
 .guestNote{margin-top:8px;color:var(--muted);font-size:13px;text-align:center}
 @media(max-height:480px){.authCard{padding:10px 22px}.authCard input{margin:3px 0;padding:9px 13px}.authCard .btn{padding:10px;margin-top:6px}.authCard .err{min-height:0}.authCard .err:empty,.or,.guestNote{display:none}}
+#ageRow{border:0;margin:6px 0;padding:0;min-width:0;display:flex;gap:8px}#ageRow[hidden]{display:none}
+#ageRow legend{font-size:12px;color:var(--muted);font-weight:700;padding:0;margin-bottom:4px}#ageRow label{flex:1;position:relative;cursor:pointer}
+#ageRow input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+#ageRow span{display:grid;place-items:center;min-height:44px;border:2px solid var(--line);border-radius:11px;font-size:15px;color:var(--ink)}
+#ageRow input:checked+span{border-color:var(--accent);background:var(--accent);color:#fff}#ageRow input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
 .verifyBar{display:flex;align-items:center;gap:12px;padding:10px 14px;font-weight:700}.verifyBar[hidden],#verifyModal [hidden]{display:none}
 .verifyBar>i{font-size:22px;color:var(--accent)}.verifyBar span{flex:1}.verifyBar button{min-height:44px;border:none;cursor:pointer;font:700 15px/1 Nunito,sans-serif}
 #verifyInput{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
@@ -219,6 +224,8 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <input id="authUser" placeholder="Username" autocomplete="username" maxlength="32">
     <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
     <div id="signupOnly" class="hidden">
+      <fieldset id="ageRow" hidden><legend>How old are you?</legend>
+        <label><input type="radio" name="over13" value="0"><span>Under 13</span></label><label><input type="radio" name="over13" value="1"><span>13 or older</span></label></fieldset>
       <div id="emailRow" hidden><input id="authEmail" type="email" placeholder="Email" aria-label="Email" aria-describedby="emailNote" autocomplete="email" maxlength="254">
         <div class="guestNote" id="emailNote">We'll email you a code to verify it. Other players only see your username.</div></div>
       <label>Pick a starter</label>
@@ -446,8 +453,12 @@ function setMode(m){
   $('signupOnly').classList.toggle('hidden', m!=='signup');
   $('authPass').autocomplete = m==='signup' ? 'new-password' : 'current-password';
   $('authErr').textContent = '';
-  if (m==='signup') GameCenter.signupOptions().then(r => { $('emailRow').hidden = !(r.ok && r.data.email); });
+  if (m==='signup') GameCenter.signupOptions().then(r => { $('ageRow').hidden = !(r.ok && r.data.email); askEmail(); });
 }
+// From 13 up we ask for an email. The server decides the same way, and nobody keeps the answer.
+const over13 = () => { const c = document.querySelector('input[name=over13]:checked'); return c ? c.value === '1' : null; };
+function askEmail(){ $('emailRow').hidden = $('ageRow').hidden || !over13(); }
+$('ageRow').addEventListener('change', askEmail);
 $('authToggle').onclick = () => setMode(mode==='signup'?'login':'signup');
 
 async function doAuth(){
@@ -455,10 +466,12 @@ async function doAuth(){
   const password = $('authPass').value;
   $('authErr').textContent = '';
   if (!username || !password){ $('authErr').textContent='Enter a username and password.'; return; }
+  const old = $('ageRow').hidden ? undefined : over13();
+  if (mode==='signup' && old === null){ $('authErr').textContent='Pick your age group.'; return; }
   const email = $('emailRow').hidden ? undefined : $('authEmail').value.trim();
   if (mode==='signup' && email === ''){ $('authErr').textContent='Enter your email.'; return; }
   const r = mode==='signup'
-    ? await GameCenter.register({username, password, avatar: starter, email})
+    ? await GameCenter.register({username, password, avatar: starter, over13: old, email})
     : await GameCenter.login({username, password});
   if (!r.ok){ $('authErr').textContent = r.error || 'Something went wrong.'; return; }
   let note = '';
