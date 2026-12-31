@@ -118,7 +118,7 @@ describe('shared start screen', () => {
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(window.document.getElementById('gc-store').style.display, 'block');
     assert.equal(window.document.getElementById('gc-lb').style.display, 'block');
-    assert.equal(window.document.querySelector('#gc-lb [data-lbgame][aria-pressed]').getAttribute('data-lbgame'), 'echo');
+    assert.equal(window.document.querySelector('#gc-lb [data-lbgame][aria-pressed="true"]').getAttribute('data-lbgame'), 'echo');
   });
 
   test("the game's own options are shown, and keys pressed here don't reach the game", async () => {

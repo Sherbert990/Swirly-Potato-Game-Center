@@ -515,7 +515,7 @@
         // Mode name for the sub-tab: explicit `mode`, else the label after "Game · ", else Classic.
         const dot = String(b.label || '').indexOf(' · ');
         const mode = b.mode || (dot >= 0 ? b.label.slice(dot + 3) : 'Classic');
-        LB_BOARDS.push({ game: b.board, label: b.label, unit: makeUnit(b.unit), slug: g.slug, gameName: g.name || g.slug, mode: mode });
+        LB_BOARDS.push({ game: b.board, label: b.label, unit: makeUnit(b.unit), slug: g.slug, gameName: g.name || g.slug, pic: g.scene || g.cover, mode: mode });
       });
       const skins = (g.avatars || []).filter((a) => a.price > 0).map((a) => ({ key: a.key, name: a.name, price: a.price }));
       const items = (g.items || []).filter((it) => !it.hidden);
@@ -546,39 +546,43 @@
     return /^★\s/.test(label) ? '<i class="ti ti-coin"></i> ' + escapeHtml(label.replace(/^★\s*/, '')) : escapeHtml(label);
   }
 
-  // ===== Game picker shared by the Store and Leaderboards =====
-  // One chip per game in a horizontally scrolling row (never squeezed: chips keep
-  // their natural width), plus a search box once there are enough games that
-  // scrolling alone gets tedious. Scales to dozens of games.
+  // ===== Game picker =====
+  // The Store shows one chip per game in a horizontally scrolling row (never squeezed:
+  // chips keep their natural width). Leaderboards draw their own tiles, which never
+  // scroll sideways. Both share the search box, which appears once there are enough
+  // games that scrolling alone gets tedious.
   const PICKER_SEARCH_MIN = 9;   // search box appears once there are more than 8 games
   function chipHtml(label, attr, active) {
     return '<button ' + attr + (active ? ' aria-pressed="true"' : '') + ' style="flex:none;white-space:nowrap;scroll-snap-align:start;padding:8px 13px;border-radius:11px;border:1px solid ' +
       (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
       (active ? 'var(--gc-on-accent)' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
   }
+  const PICKER_SEARCH_HTML =
+    '<div data-gsearch-wrap style="display:none;position:relative;margin-bottom:8px">' +
+      '<i class="ti ti-search" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--gc-muted);pointer-events:none"></i>' +
+      '<input data-gsearch type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" style="width:100%;box-sizing:border-box;' +
+      'padding:9px 12px 9px 32px;border-radius:11px;border:1px solid var(--gc-line);background:var(--gc-field);color:var(--gc-field-ink);font:600 14px Nunito,system-ui,sans-serif">' +
+    '</div>';
   function pickerShellHtml(attr) {
-    return '<div ' + attr + '>' +
-      '<div data-gsearch-wrap style="display:none;position:relative;margin-bottom:8px">' +
-        '<i class="ti ti-search" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--gc-muted);pointer-events:none"></i>' +
-        '<input data-gsearch type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" style="width:100%;box-sizing:border-box;' +
-        'padding:9px 12px 9px 32px;border-radius:11px;border:1px solid var(--gc-line);background:var(--gc-field);color:var(--gc-field-ink);font:600 14px Nunito,system-ui,sans-serif">' +
-      '</div>' +
+    return '<div ' + attr + '>' + PICKER_SEARCH_HTML +
       '<div data-grow role="tablist" style="display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;' +
       '-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px"></div>' +
     '</div>';
   }
+  // Show the search box once there are enough games, and apply what's typed in it.
+  function pickerFilter(root, games) {
+    const searchable = games.length >= PICKER_SEARCH_MIN;
+    root.querySelector('[data-gsearch-wrap]').style.display = searchable ? 'block' : 'none';
+    const query = searchable ? root.querySelector('[data-gsearch]').value.trim() : '';
+    return { query, shown: query ? games.filter((g) => g.name.toLowerCase().indexOf(query.toLowerCase()) >= 0) : games };
+  }
   // games: [{ key, name }]. attrName: data-* attribute set to each chip's key.
   function renderPicker(root, games, attrName, activeKey) {
-    const wrap = root.querySelector('[data-gsearch-wrap]');
-    const input = root.querySelector('[data-gsearch]');
     const row = root.querySelector('[data-grow]');
-    const searchable = games.length >= PICKER_SEARCH_MIN;
-    wrap.style.display = searchable ? 'block' : 'none';
-    const q = searchable ? input.value.trim().toLowerCase() : '';
-    const shown = q ? games.filter((g) => g.name.toLowerCase().indexOf(q) >= 0) : games;
+    const { shown, query } = pickerFilter(root, games);
     row.innerHTML = shown.length
       ? shown.map((g) => chipHtml(g.name, attrName + '="' + escapeHtml(g.key) + '"', g.key === activeKey)).join('')
-      : '<span style="color:var(--gc-muted);font-size:13px;padding:8px 2px">No games match “' + escapeHtml(input.value.trim()) + '”</span>';
+      : '<span style="color:var(--gc-muted);font-size:13px;padding:8px 2px">No games match “' + escapeHtml(query) + '”</span>';
     // Keep the selected game visible without scrolling the page itself.
     const on = row.querySelector('[aria-pressed="true"]');
     if (on && row.scrollWidth > row.clientWidth) {
@@ -811,31 +815,66 @@
   });
 
   // ===== Shared leaderboards: full-screen, every game + mode in one place =====
+  // Edge to edge, and nothing ever scrolls sideways. Wide screens: games down the left,
+  // scores on the right, each scrolling up and down by itself. Phones: a grid of game
+  // tiles on top, scores below, one page.
   let LB_BOARDS = [];   // built from the manifest by buildFromManifest()
+  const LB_CSS = `
+  #gc-lb{position:fixed;inset:0;z-index:100000;overflow:hidden;background:var(--gc-plate-bg) var(--gc-plate,none) center/cover no-repeat;font:600 15px/1.4 Nunito,system-ui,sans-serif}
+  #gc-lb *{box-sizing:border-box}
+  #gc-lb .lb{display:flex;flex-direction:column;height:100%;color:var(--gc-ink);background:var(--gc-panel);text-align:left;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  #gc-lb .lb-top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--gc-line)}
+  #gc-lb .lb-title{font:700 24px/1.2 Fredoka,sans-serif}
+  #gc-lb .lb-close{flex:none;border:none;background:var(--gc-field);color:var(--gc-field-ink);border-radius:12px;width:44px;height:44px;font-size:21px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  #gc-lb .lb-body{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #gc-lb .lb-games{padding:14px 16px 4px}
+  #gc-lb .lb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:44vh;overflow:hidden auto}
+  #gc-lb .lb-game{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;margin:0;padding:6px 4px;border-radius:14px;border:2px solid transparent;background:none;color:var(--gc-ink);font:600 12px/1.15 Fredoka,sans-serif;text-align:center;cursor:pointer}
+  #gc-lb .lb-game[aria-pressed="true"]{border-color:var(--gc-accent);background:rgba(var(--gc-accent-rgb),.13)}
+  #gc-lb .lb-name{max-width:100%;overflow-wrap:break-word}
+  #gc-lb .lb-pic{flex:none;width:52px;height:52px;border-radius:13px;background:var(--gc-field) center/cover no-repeat}
+  #gc-lb .lb-main{padding:10px 16px calc(24px + env(safe-area-inset-bottom))}
+  #gc-lb .lb-now{font:700 22px/1.2 Fredoka,sans-serif;margin:0 0 10px}
+  #gc-lb .lb-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 10px}
+  #gc-lb .lb-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  #gc-lb .lb-seg{margin:0;min-height:42px;padding:8px 14px;border-radius:12px;border:1px solid var(--gc-line);background:var(--gc-chip);color:var(--gc-muted);font:600 14px/1.2 Fredoka,sans-serif;cursor:pointer}
+  #gc-lb .lb-seg[aria-pressed="true"]{border-color:var(--gc-accent);background:var(--gc-accent);color:var(--gc-on-accent)}
+  #gc-lb button:focus-visible{outline:3px solid var(--gc-accent-ink);outline-offset:-3px}
+  #gc-lb .lb-msg{min-height:16px;color:var(--gc-accent-ink);font-weight:700;font-size:14px;margin-bottom:6px}
+  @media (min-width:700px){
+    #gc-lb .lb-top{padding:14px 24px} #gc-lb .lb-title{font-size:28px}
+    #gc-lb .lb-body{display:flex;overflow:hidden}
+    #gc-lb .lb-games{flex:none;width:clamp(230px,26vw,320px);padding:14px 12px calc(14px + env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain;border-right:1px solid var(--gc-line)}
+    #gc-lb .lb-grid{display:flex;flex-direction:column;gap:4px;max-height:none;overflow:visible}
+    #gc-lb .lb-game{flex:none;flex-direction:row;gap:12px;padding:7px 10px;font-size:16px;text-align:left}
+    #gc-lb .lb-name{min-width:0}
+    #gc-lb .lb-main{flex:1;min-width:0;padding:20px 24px calc(28px + env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain}
+    #gc-lb .lb-now{font-size:26px}
+    #gc-lb .lb-modes,#gc-lb .lb-scope{display:flex;flex-wrap:wrap}
+  }`;
 
-    let lbEl = null, lbIdx = 0, lbScope = 'global', lbMyName = null;
+  let lbEl = null, lbIdx = 0, lbScope = 'global', lbMyName = null, lbLoad = 0;
 
   function buildLb() {
     if (lbEl) return lbEl;
     const wrap = document.createElement('div');
     wrap.id = 'gc-lb';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;display:none;' +
-      'background:var(--gc-plate-bg) var(--gc-plate, none) center/cover no-repeat;font:600 14px/1.4 Nunito,system-ui,sans-serif;overflow:auto';
-    wrap.innerHTML =
-      '<div role="dialog" aria-label="Leaderboards" style="color:var(--gc-ink);width:100%;max-width:620px;' +
-      'margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));' +
-      'box-sizing:border-box;min-height:100%">' +
-      '<div style="background:var(--gc-panel);border:1px solid var(--gc-line);border-radius:20px;backdrop-filter:blur(8px);box-shadow:var(--gc-shadow);padding:20px 18px;margin:14px 0">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between">' +
-          '<div style="font-family:Fredoka,sans-serif;font-size:24px;font-weight:700">Leaderboards</div>' +
-          '<button data-close aria-label="Close" style="border:none;background:var(--gc-field);color:var(--gc-field-ink);border-radius:11px;width:38px;height:38px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x"></i></button>' +
+    wrap.style.display = 'none';
+    wrap.innerHTML = '<style>' + LB_CSS + '</style>' +
+      '<div class="lb" role="dialog" aria-label="Leaderboards">' +
+        '<div class="lb-top"><div class="lb-title">Leaderboards</div>' +
+          '<button data-close class="lb-close" aria-label="Close"><i class="ti ti-x"></i></button></div>' +
+        '<div class="lb-body">' +
+          '<div class="lb-games" data-lbgames>' + PICKER_SEARCH_HTML + '<div data-grow class="lb-grid"></div></div>' +
+          '<div class="lb-main">' +
+            '<div data-now class="lb-now"></div>' +
+            '<div data-boards class="lb-modes"></div>' +
+            '<div data-scopes class="lb-scope"></div>' +
+            '<div data-msg class="lb-msg"></div>' +
+            '<ol data-list style="list-style:none;margin:0;padding:0"></ol>' +
+          '</div>' +
         '</div>' +
-        '<div style="margin:16px 0 10px">' + pickerShellHtml('data-lbgames') + '</div>' +
-        '<div data-boards style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px"></div>' +
-        '<div data-scope style="display:flex;gap:8px;margin-bottom:12px"></div>' +
-        '<div data-msg style="min-height:16px;color:var(--gc-accent-ink);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
-        '<ol data-list style="list-style:none;margin:0;padding:0"></ol>' +
-      '</div>' +
       '</div>';
     wrap.addEventListener('click', onLbClick);
     wirePickerSearch(wrap.querySelector('[data-lbgames]'), renderLb);
@@ -844,15 +883,28 @@
     return wrap;
   }
   function lbSeg(label, attr, active) {
-    return '<button ' + attr + ' style="padding:8px 13px;border-radius:11px;border:1px solid ' +
-      (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
-      (active ? 'var(--gc-on-accent)' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
+    return '<button class="lb-seg" ' + attr + ' aria-pressed="' + active + '">' + escapeHtml(label) + '</button>';
   }
-  // Games that have boards, in manifest order: [{ key: slug, name, boards: [LB_BOARDS idx] }].
+  // The game tiles. Only rebuilt when the set of games shown changes, so picking a game
+  // doesn't reload the pictures or lose the keyboard focus.
+  function renderLbGames(games, activeKey) {
+    const root = lbEl.querySelector('[data-lbgames]'), row = root.querySelector('[data-grow]');
+    const { shown, query } = pickerFilter(root, games);
+    const sig = shown.map((g) => g.key).join('|') + (shown.length ? '' : query);
+    if (row.getAttribute('data-sig') !== sig) {
+      row.setAttribute('data-sig', sig);
+      row.innerHTML = shown.length
+        ? shown.map((g) => '<button class="lb-game" data-lbgame="' + escapeHtml(g.key) + '"><span class="lb-pic"' +
+            (g.pic ? ' style="background-image:url(\'' + escapeHtml(g.pic) + '\')"' : '') + '></span><span class="lb-name">' + escapeHtml(g.name) + '</span></button>').join('')
+        : '<span style="grid-column:1/-1;color:var(--gc-muted);padding:8px 2px">No games match “' + escapeHtml(query) + '”</span>';
+    }
+    row.querySelectorAll('[data-lbgame]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-lbgame') === activeKey)));
+  }
+  // Games that have boards, in manifest order: [{ key: slug, name, pic, boards: [LB_BOARDS idx] }].
   function lbGames() {
     const out = [], by = {};
     LB_BOARDS.forEach((b, i) => {
-      if (!by[b.slug]) { by[b.slug] = { key: b.slug, name: b.gameName, boards: [] }; out.push(by[b.slug]); }
+      if (!by[b.slug]) { by[b.slug] = { key: b.slug, name: b.gameName, pic: b.pic, boards: [] }; out.push(by[b.slug]); }
       by[b.slug].boards.push(i);
     });
     return out;
@@ -864,15 +916,16 @@
   function renderLb() {
     const games = lbGames();
     const cur = LB_BOARDS[lbIdx];
-    renderPicker(lbEl.querySelector('[data-lbgames]'), games, 'data-lbgame', cur && cur.slug);
+    renderLbGames(games, cur && cur.slug);
+    lbEl.querySelector('[data-now]').textContent = cur ? cur.gameName : '';
     // Mode sub-tabs for the selected game (hidden when it has a single board).
     const g = cur && games.find((x) => x.key === cur.slug);
     const boardsEl = lbEl.querySelector('[data-boards]');
-    boardsEl.style.display = g && g.boards.length > 1 ? 'flex' : 'none';
+    boardsEl.style.display = g && g.boards.length > 1 ? '' : 'none';
     boardsEl.innerHTML = g && g.boards.length > 1
       ? g.boards.map((i) => lbSeg(LB_BOARDS[i].mode, 'data-board="' + i + '"', i === lbIdx)).join('')
       : '';
-    lbEl.querySelector('[data-scope]').innerHTML =
+    lbEl.querySelector('[data-scopes]').innerHTML =
       lbSeg('Global', 'data-scope="global"', lbScope === 'global') +
       lbSeg('My runs', 'data-scope="personal"', lbScope === 'personal');
   }
@@ -881,7 +934,9 @@
     const board = LB_BOARDS[lbIdx];
     const list = lbEl.querySelector('[data-list]');
     list.innerHTML = ''; lbMsg('Loading…');
+    const load = ++lbLoad;
     const r = await GameCenter.leaderboard(board.game, lbScope);
+    if (load !== lbLoad) return;   // another board was picked while this one loaded
     if (!r.ok) { lbMsg(lbScope === 'personal' ? 'Sign in to see your runs.' : (r.error || 'Could not load.')); return; }
     const rows = r.data || [];
     if (!rows.length) { lbMsg(lbScope === 'personal' ? 'No runs yet — go play!' : 'No scores yet. Be the first!'); return; }
@@ -897,20 +952,20 @@
         : '';
       const youTag = isMe ? ' <span style="color:var(--gc-accent2);font-weight:700;font-size:12px">· that\'s you</span>' : '';
       const main = lbScope === 'global'
-        ? numCol + crown + '<span style="flex:1;font-weight:800;color:var(--gc-ink)">' + escapeHtml(row.username || 'Player') + youTag + '</span>'
+        ? numCol + crown + '<span style="flex:1;min-width:0;overflow-wrap:anywhere;font-weight:800;font-size:16px;color:var(--gc-ink)">' + escapeHtml(row.username || 'Player') + youTag + '</span>'
         : '<span style="font-family:Fredoka,sans-serif;font-weight:700;width:26px;font-size:15px;color:var(--gc-muted)">' + rank + '</span><span style="flex:1;color:var(--gc-muted)">' + (row.date ? escapeHtml(new Date(row.date).toLocaleDateString()) : '') + '</span>';
       const rowBg = isMe
         ? 'background:rgba(45,200,150,.13);border:1px solid var(--gc-accent2);border-radius:12px;margin-bottom:3px'
         : (rank === 1 ? 'background:linear-gradient(90deg,rgba(var(--gc-accent-rgb),.12),transparent);border-radius:12px;margin-bottom:3px' : 'border-bottom:1px solid var(--gc-row-line)');
-      return '<li style="display:flex;align-items:center;gap:11px;padding:11px;' + rowBg + '">' +
-        main + '<span style="font-family:Fredoka,sans-serif;font-weight:700;font-size:15px;color:' +
+      return '<li style="display:flex;align-items:center;gap:12px;padding:13px 14px;' + rowBg + '">' +
+        main + '<span style="flex:none;font-family:Fredoka,sans-serif;font-weight:700;font-size:17px;color:' +
         (isMe ? 'var(--gc-accent2)' : 'var(--gc-accent-ink)') + '">' + escapeHtml(board.unit(row.score)) + '</span></li>';
     }).join('');
   }
   function closeLb() { if (lbEl) lbEl.style.display = 'none'; }
   function onLbClick(e) {
     const t = e.target;
-    if (t === lbEl || (t.closest && t.closest('[data-close]'))) { lbEl.style.display = 'none'; return; }
+    if (t.closest && t.closest('[data-close]')) { closeLb(); return; }
     const gameEl = t.closest && t.closest('[data-lbgame]');
     if (gameEl) {
       const g = lbGames().find((x) => x.key === gameEl.getAttribute('data-lbgame'));
@@ -932,6 +987,8 @@
     if (i < 0 && last) i = LB_BOARDS.findIndex((b) => b.game === last);
     selectLbBoard(i >= 0 ? i : Math.min(lbIdx, LB_BOARDS.length - 1));
     buildLb(); renderLb(); lbEl.style.display = 'block';
+    const on = lbEl.querySelector('.lb-game[aria-pressed="true"]');
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
     GameCenter.me().then((r) => { lbMyName = (r.ok && !r.data.guest && r.data.username) || null; loadLbList(); });
   }
   global.GameCenter.openLeaderboards = openLeaderboards;

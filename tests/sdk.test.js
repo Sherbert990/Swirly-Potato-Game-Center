@@ -96,7 +96,7 @@ describe('GameCenter.game(slug)', () => {
   });
 });
 
-// Many games (well past the old ~8 limit): the pickers must scroll + search, and
+// Many games (well past the old ~8 limit): the store's picker must scroll + search, and
 // leaderboards group boards under a game picker with per-game mode sub-tabs.
 function bigManifest(n) {
   const games = [];
@@ -156,6 +156,33 @@ describe('pickers scale past ~8 games', () => {
     assert.equal(w.document.querySelector('#gc-store [data-tab][aria-pressed="true"]').getAttribute('data-tab'), 'g17');
     typeSearch(w, root, 'zzz');
     assert.match(root.querySelector('[data-grow]').textContent, /No games match/);
+  });
+
+  test('leaderboards: full screen, no sideways scrolling, and search still filters', async () => {
+    const w = await bootWith(bigManifest(20), USER);
+    await w.GameCenter.openLeaderboards();
+    const lb = w.document.getElementById('gc-lb'), games = lb.querySelector('[data-lbgames]');
+    const css = lb.querySelector('style').textContent;
+    assert.doesNotMatch(lb.innerHTML, /max-width:\d+px;margin|overflow-x:\s*auto|white-space:\s*nowrap/);
+    assert.match(css, /#gc-lb\{position:fixed;inset:0/);
+    lb.querySelector('.lb-main').click();                      // empty space is part of the page now
+    assert.equal(lb.style.display, 'block');
+    typeSearch(w, games, '17');
+    assert.equal(games.querySelectorAll('[data-lbgame]').length, 1);
+    lb.querySelector('[data-close]').click();
+    assert.equal(lb.style.display, 'none');
+  });
+
+  test('leaderboards: a slow board never replaces the one picked after it', async () => {
+    const w = await bootWith(bigManifest(3), USER);
+    const waiting = {};
+    w.GameCenter.leaderboard = (game) => new Promise((done) => { waiting[game] = (name) => done({ ok: true, data: [{ username: name, score: 1 }] }); });
+    await w.GameCenter.openLeaderboards('g1');
+    await new Promise((r) => setTimeout(r, 5));
+    w.document.querySelector('[data-lbgame="g2"]').click();
+    waiting.g2('Second'); waiting.g1('First');
+    await new Promise((r) => setTimeout(r, 5));
+    assert.match(w.document.querySelector('#gc-lb [data-list]').textContent, /Second/);
   });
 
   test('leaderboards: one chip per game, mode sub-tabs only for multi-board games', async () => {
