@@ -20,37 +20,62 @@
   <polygon points="70,262 490,262 540,300 20,300" fill="#1a2233"/>
   <ellipse cx="280" cy="264" rx="220" ry="16" fill="#20293c"/>
   <line x1="280" y1="252" x2="280" y2="300" stroke="#33405a" stroke-width="2"/>
-  <ellipse cx="280" cy="272" rx="150" ry="18" fill="#000" opacity=".3"/>
-
-  <!-- cat (left) -->
+  
+  <!-- cat (left) and dog (right), each holding a foil; the blades cross at the spark -->
   <g transform="translate(176,158)">
-    <ellipse cx="0" cy="98" rx="48" ry="10" fill="#000" opacity=".3"/>
-    <circle cx="0" cy="-30" r="32" fill="#eb8f42"/>
-    <polygon points="-26,-50 -14,-70 -5,-46" fill="#eb8f42"/><polygon points="26,-50 14,-70 5,-46" fill="#eb8f42"/>
-    <polygon points="-22,-46 -15,-58 -8,-44" fill="#f8c98f"/><polygon points="22,-46 15,-58 8,-44" fill="#f8c98f"/>
-    <rect x="-28" y="-4" width="56" height="66" rx="9" fill="#eef1f6"/>
-    <rect x="-28" y="-4" width="56" height="18" rx="9" fill="#ffcf5c" opacity=".9"/>
-    <circle cx="-10" cy="-33" r="4.5" fill="#171009"/><circle cx="10" cy="-33" r="4.5" fill="#171009"/>
-    <path d="M -6 -22 Q 0 -17 6 -22" fill="none" stroke="#171009" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="0" cy="102" rx="52" ry="9" fill="#000" opacity=".35"/>
+    <path d="M -18 44 C -46 56 -60 40 -52 24" fill="none" stroke="#eb8f42" stroke-width="8" stroke-linecap="round"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M -10 42 L -27 68 L -30 94" stroke="#46536f" stroke-width="15"/>
+      <path d="M 10 42 L 30 64 L 28 94" stroke="#56658a" stroke-width="15"/>
+      <path d="M -18 12 L -40 10 L -45 -10" stroke="#cfd6e4" stroke-width="13"/>
+    </g>
+    <circle cx="-46" cy="-16" r="8" fill="#eb8f42"/>
+    <path d="M -38 102 q 0 -11 11 -11 q 11 0 11 11 z" fill="#171d2c"/><path d="M 18 102 q 0 -11 11 -11 q 14 0 15 11 z" fill="#171d2c"/>
+    <path d="M -24 12 Q -24 -4 -8 -4 L 8 -4 Q 24 -4 24 12 L 22 44 Q 21 52 12 52 L -12 52 Q -21 52 -22 44 Z" fill="#eef1f6"/>
+    <path d="M 4 4 L 6 50" stroke="#c3cbdb" stroke-width="2" fill="none"/>
+    <path d="M -22 40 L 22 40 L 21 47 L -21 47 Z" fill="#ffcf5c"/>
+    <circle cx="0" cy="-34" r="32" fill="#eb8f42"/>
+    <polygon points="-27,-52 -20,-76 -4,-60" fill="#eb8f42"/><polygon points="27,-52 20,-76 4,-60" fill="#eb8f42"/>
+    <polygon points="-22,-55 -18,-68 -9,-59" fill="#f8c98f"/><polygon points="22,-55 18,-68 9,-59" fill="#f8c98f"/>
+    <circle cx="0" cy="-37" r="4.5" fill="#171009"/><circle cx="19" cy="-37" r="4.5" fill="#171009"/>
+    <polygon points="7,-29 13,-29 10,-25" fill="#d9637a"/>
+    <path d="M 3 -22 Q 7 -18 10 -23 Q 13 -18 17 -22" fill="none" stroke="#171009" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 16 14 L 44 14" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
   </g>
-  <!-- dog (right) -->
-  <g transform="translate(384,158)">
-    <ellipse cx="0" cy="98" rx="48" ry="10" fill="#000" opacity=".3"/>
-    <circle cx="0" cy="-30" r="32" fill="#b07b45"/>
-    <ellipse cx="-28" cy="-32" rx="11" ry="22" fill="#7c4f28"/><ellipse cx="28" cy="-32" rx="11" ry="22" fill="#7c4f28"/>
-    <rect x="-28" y="-4" width="56" height="66" rx="9" fill="#eef1f6"/>
-    <rect x="-28" y="-4" width="56" height="18" rx="9" fill="#7ad67a" opacity=".9"/>
-    <circle cx="-10" cy="-33" r="4.5" fill="#171009"/><circle cx="10" cy="-33" r="4.5" fill="#171009"/>
-    <ellipse cx="0" cy="-20" rx="5" ry="4" fill="#171009"/>
+  <g transform="translate(384,158) scale(-1,1)">
+    <ellipse cx="0" cy="102" rx="52" ry="9" fill="#000" opacity=".35"/>
+    <path d="M -18 44 Q -38 44 -46 30" fill="none" stroke="#7c4f28" stroke-width="9" stroke-linecap="round"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M -10 42 L -27 68 L -30 94" stroke="#46536f" stroke-width="15"/>
+      <path d="M 10 42 L 30 64 L 28 94" stroke="#56658a" stroke-width="15"/>
+      <path d="M -18 12 L -40 10 L -45 -10" stroke="#cfd6e4" stroke-width="13"/>
+    </g>
+    <circle cx="-46" cy="-16" r="8" fill="#b07b45"/>
+    <path d="M -38 102 q 0 -11 11 -11 q 11 0 11 11 z" fill="#171d2c"/><path d="M 18 102 q 0 -11 11 -11 q 14 0 15 11 z" fill="#171d2c"/>
+    <path d="M -24 12 Q -24 -4 -8 -4 L 8 -4 Q 24 -4 24 12 L 22 44 Q 21 52 12 52 L -12 52 Q -21 52 -22 44 Z" fill="#eef1f6"/>
+    <path d="M 4 4 L 6 50" stroke="#c3cbdb" stroke-width="2" fill="none"/>
+    <path d="M -22 40 L 22 40 L 21 47 L -21 47 Z" fill="#7ad67a"/>
+    <circle cx="0" cy="-34" r="32" fill="#b07b45"/>
+    <ellipse cx="-27" cy="-34" rx="11" ry="22" fill="#7c4f28"/><ellipse cx="29" cy="-38" rx="8" ry="19" fill="#7c4f28"/>
+    <ellipse cx="10" cy="-22" rx="14" ry="10" fill="#dcb98b"/>
+    <circle cx="0" cy="-39" r="4.5" fill="#171009"/><circle cx="18" cy="-39" r="4.5" fill="#171009"/>
+    <ellipse cx="10" cy="-27" rx="5" ry="4" fill="#171009"/>
+    <path d="M 5 -19 Q 10 -15 15 -19" fill="none" stroke="#171009" stroke-width="2" stroke-linecap="round"/>
+    <path d="M 16 14 L 44 14" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
   </g>
-
-  <!-- crossed blades + clash spark -->
-  <g stroke-linecap="round">
-    <line x1="196" y1="120" x2="300" y2="150" stroke="#ffcf5c" stroke-width="4"/>
-    <line x1="364" y1="120" x2="260" y2="150" stroke="#dfe6f0" stroke-width="4"/>
+  <g transform="translate(176,158)">
+    <line x1="52" y1="12" x2="122" y2="-28" stroke="#ffdf8f" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="50" cy="13" r="9" fill="#ffcf5c"/>
+    <ellipse cx="59" cy="8" rx="4" ry="11" transform="rotate(-30 59 8)" fill="#ffe9a6" stroke="#b98418" stroke-width="1.5"/>
   </g>
-  <circle cx="280" cy="135" r="34" fill="url(#rp-clash)"/>
-  <g stroke="#fff8dc" stroke-width="2" stroke-linecap="round" opacity=".9">
+  <g transform="translate(384,158) scale(-1,1)">
+    <line x1="52" y1="12" x2="122" y2="-28" stroke="#dfe6f0" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="50" cy="13" r="9" fill="#7ad67a"/>
+    <ellipse cx="59" cy="8" rx="4" ry="11" transform="rotate(-30 59 8)" fill="#ffe9a6" stroke="#b98418" stroke-width="1.5"/>
+  </g>
+  <circle cx="280" cy="141" r="30" fill="url(#rp-clash)"/>
+  <g transform="translate(0,6)" stroke="#fff8dc" stroke-width="2" stroke-linecap="round" opacity=".9">
     <line x1="280" y1="118" x2="280" y2="106"/><line x1="280" y1="152" x2="280" y2="164"/>
     <line x1="263" y1="135" x2="251" y2="135"/><line x1="297" y1="135" x2="309" y2="135"/>
     <line x1="268" y1="123" x2="260" y2="115"/><line x1="292" y1="147" x2="300" y2="155"/>

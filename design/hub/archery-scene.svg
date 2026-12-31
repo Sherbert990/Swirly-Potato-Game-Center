@@ -22,7 +22,9 @@
 
   <ellipse cx="360" cy="152" rx="168" ry="168" fill="url(#ar-bloom)"/>
   <g transform="translate(360,152)">
-    <ellipse cx="0" cy="128" rx="120" ry="20" fill="#000" opacity=".35"/>
+    <!-- wooden stand -->
+    <ellipse cx="0" cy="136" rx="124" ry="10" fill="#000" opacity=".4"/>
+    <g stroke-linecap="round"><path d="M -58 40 L -90 134 M 58 40 L 90 134" stroke="#5f3f22" stroke-width="13"/><path d="M -60 40 L -92 133 M 56 40 L 88 133" stroke="#94683a" stroke-width="6"/></g>
     <circle r="118" fill="url(#ar-r1)"/><circle r="96" fill="url(#ar-r2)"/>
     <circle r="74" fill="url(#ar-r3)"/><circle r="52" fill="url(#ar-r4)"/><circle r="29" fill="url(#ar-r5)"/>
     <circle r="9" fill="#b98418"/>
@@ -31,14 +33,14 @@
     <path d="M -84 -84 A 118 118 0 0 1 84 -84" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="3"/>
   </g>
 
-  <!-- arrow in flight with motion trail + wind streaks -->
-  <g stroke-linecap="round">
-    <line x1="120" y1="232" x2="352" y2="150" stroke="#ffcf7a" stroke-width="2" opacity=".35"/>
-    <line x1="150" y1="238" x2="360" y2="150" stroke="#e6483c" stroke-width="6"/>
-    <line x1="360" y1="150" x2="384" y2="141" stroke="#cfcabb" stroke-width="6"/>
+  <!-- arrow stuck in the bullseye: the tip is inside the target -->
+  <line x1="360" y1="156" x2="196" y2="228" stroke="#000" stroke-width="6" stroke-linecap="round" opacity=".18"/>
+  <g transform="translate(360,152) rotate(158)">
+    <ellipse rx="5" ry="6" fill="#4a3208"/>
+    <line x1="1" y1="0" x2="214" y2="0" stroke="#8a5a2b" stroke-width="6"/><line x1="1" y1="1.2" x2="214" y2="1.2" stroke="#c98f4e" stroke-width="2.4"/>
+    <polygon points="168,-2 182,-15 212,-15 204,-2" fill="#e6483c"/><polygon points="168,2 182,15 212,15 204,2" fill="#ff6f60"/>
+    <line x1="209" y1="0" x2="217" y2="0" stroke="#f2ede0" stroke-width="7" stroke-linecap="round"/>
   </g>
-  <polygon points="392,138 372,142 380,153" fill="#f2ede0"/>
-  <g fill="#e6483c"><polygon points="150,238 134,232 142,246"/><polygon points="150,238 156,222 165,236"/></g>
   <g stroke="#bfe6cf" stroke-width="2" stroke-linecap="round" opacity=".4"><line x1="70" y1="120" x2="110" y2="116"/><line x1="60" y1="180" x2="104" y2="176"/></g>
 
   <rect width="560" height="300" fill="url(#ar-vig)"/>
