@@ -74,3 +74,10 @@ describe('GameCenter SDK public surface', () => {
     });
   }
 });
+
+test('the hub and every game show the logo in the browser tab', () => {
+  for (const f of ['index.html', 'games/_template/index.html', ...catalog.games.map((g) => g.play.split('?')[0].replace(/^\//, ''))]) {
+    const m = read(f).match(/<link rel="icon"[^>]*href="\/([^"]+)"/);
+    assert.ok(m && fs.existsSync(path.join(ROOT, m[1])), `${f} has no working tab icon`);
+  }
+});
