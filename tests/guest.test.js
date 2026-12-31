@@ -88,7 +88,7 @@ test('at most 50 runs are kept, never dropping a best', async () => {
 test('leaderboards never call a guest "you", and offer an account', async () => {
   const { GC, $ } = await boot();
   await GC.openLeaderboards('echo'); await new Promise((r) => setTimeout(r, 20));
-  assert.doesNotMatch($('#gc-lb [data-list]').textContent, /that's you/); assert.ok($('#gc-lb [data-gc-join]'));
+  assert.doesNotMatch($('#gc-lb .w-main').textContent, /that's you/); assert.ok($('#gc-lb [data-gc-join]'));
 });
 test('the hub opens on the sign-in page, which has the guest button', () => {
   const html = read('index.html');

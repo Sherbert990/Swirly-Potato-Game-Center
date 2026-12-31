@@ -482,14 +482,17 @@
       c.fillStyle = '#fff'; c.beginPath(); c.arc(11, -7, 0.9, 0, 7); c.fill();
     } },
   };
-  function renderSkin(key, cv) {
-    const c = cv.getContext('2d');
+  // zoom (optional) draws it that many times bigger; pad leaves room (in art pixels) for the glow.
+  function renderSkin(key, cv, zoom, pad) {
+    const c = cv.getContext('2d'), z = zoom || 1, m = pad || 0;
     c.clearRect(0, 0, cv.width, cv.height);
     const art = SKIN_ART[key];
     if (!art) return;
+    const W = cv.width / z - 2 * m, H = cv.height / z - 2 * m;
     c.save();
-    if (art.type === 'll') { c.translate(cv.width / 2, cv.height / 2 + 1); c.scale(0.78, 0.78); art.draw(c); }
-    else { c.translate(cv.width / 2 - 14, 4); dldAvatar(c, 0, 0, 28, 36, art.data); }
+    c.scale(z, z); c.translate(m, m);
+    if (art.type === 'll') { c.translate(W / 2, H / 2 + 1); c.scale(0.78, 0.78); art.draw(c); }
+    else { c.translate(W / 2 - 14, 4); dldAvatar(c, 0, 0, 28, 36, art.data); }
     c.restore();
   }
   global.GameCenter.renderSkin = renderSkin;   // used by the hub's Profile modal
@@ -500,7 +503,7 @@
   // ===== Catalog: shared/catalog.json is the single source of truth =====
   // The backend seeds from it; here we derive the Store catalog, tab order and
   // leaderboard boards from it. Adding a game = one manifest entry, no SDK edits.
-  let STORE_CATALOG = {};   // slug -> { name, items, skins, locals, upgrades }
+  let STORE_CATALOG = {};   // slug -> { name, pic, items, skins, locals, upgrades }
   let STORE_TABS = [];      // ordered slugs that sell something
   let CATALOG = null;       // raw manifest { games: [...] }
   let _catalogPromise = null;
@@ -522,7 +525,7 @@
       const locals = g.skinGroups || [];
       const upgrades = g.upgrades || [];
       if (items.length || skins.length || locals.length || upgrades.length) {
-        STORE_CATALOG[g.slug] = { name: g.name, items: items, skins: skins, locals: locals, upgrades: upgrades };
+        STORE_CATALOG[g.slug] = { name: g.name, pic: g.scene || g.cover, items: items, skins: skins, locals: locals, upgrades: upgrades };
         STORE_TABS.push(g.slug);
       }
     });
@@ -538,36 +541,167 @@
   global.GameCenter.catalog = loadCatalog;              // -> Promise<manifest>
   global.GameCenter.catalogData = () => CATALOG;        // sync (may be null before first load)
 
-  let storeEl = null, storeUser = null, storeTab = '';
+  let storeEl = null, storeUser = null, storeTab = '', storePick = null;   // storePick: id of the item in the big preview
 
   function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-  // Render a price label with the gold coin glyph; pass words ("Owned") through as text.
-  function coinLabel(label) {
-    return /^★\s/.test(label) ? '<i class="ti ti-coin"></i> ' + escapeHtml(label.replace(/^★\s*/, '')) : escapeHtml(label);
-  }
 
-  // ===== Game picker =====
-  // The Store shows one chip per game in a horizontally scrolling row (never squeezed:
-  // chips keep their natural width). Leaderboards draw their own tiles, which never
-  // scroll sideways. Both share the search box, which appears once there are enough
-  // games that scrolling alone gets tedious.
-  const PICKER_SEARCH_MIN = 9;   // search box appears once there are more than 8 games
-  function chipHtml(label, attr, active) {
-    return '<button ' + attr + (active ? ' aria-pressed="true"' : '') + ' style="flex:none;white-space:nowrap;scroll-snap-align:start;padding:8px 13px;border-radius:11px;border:1px solid ' +
-      (active ? 'var(--gc-accent)' : 'var(--gc-line)') + ';background:' + (active ? 'var(--gc-accent)' : 'var(--gc-chip)') + ';color:' +
-      (active ? 'var(--gc-on-accent)' : 'var(--gc-muted)') + ';font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;cursor:pointer">' + escapeHtml(label) + '</button>';
+  // ===== Full-screen "inside the game's world" page, shared by the Store and Leaderboards =====
+  // The chosen game's picture fills the screen, dark glass panels sit on top of it, and every
+  // game is a round picture in the dock along the bottom. Nothing scrolls sideways: past a
+  // full row the dock wraps, and it gets a search box once there are more than 8 games.
+  const PICKER_SEARCH_MIN = 9;
+  const WORLD_CSS = `
+  &{position:fixed;inset:0;z-index:100000;overflow:hidden;background:#0c1024;color:var(--gc-ink);font:600 15px/1.4 Nunito,system-ui,sans-serif;text-align:left;
+    --gc-ink:#fff;--gc-muted:#cbd4ea;--gc-line:rgba(255,255,255,.26);--gc-chip:rgba(16,22,44,.7);--gc-accent:#ffd479;--gc-on-accent:#2f260c;--gc-accent-ink:#ffd479;--gc-accent2:#8ff0cb}
+  & *{box-sizing:border-box}
+  & button{margin:0;font-family:Fredoka,sans-serif;font-weight:600;cursor:pointer}
+  & button:focus-visible,& input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  & h2,& h3,& p{margin:0}
+  & h2,& h3{font-family:Fredoka,sans-serif;color:var(--gc-ink);letter-spacing:normal;text-transform:none;text-align:left}
+  & .w-bg{position:absolute;inset:0;background:center/cover no-repeat}
+  & .w-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,16,36,.72),rgba(12,16,36,.42) 45%,rgba(12,16,36,.84))}
+  & .w{position:relative;display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  & .w-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
+  & .w-title{flex:1;font:700 25px/1.2 Fredoka,sans-serif}
+  & .w-coins{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:22px;background:rgba(16,22,44,.6);color:#ffd479;font:600 18px/1.3 Fredoka,sans-serif}
+  & .w-close{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--gc-line);border-radius:13px;background:rgba(16,22,44,.6);color:var(--gc-ink);font-size:22px;display:flex;align-items:center;justify-content:center}
+  & .w-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
+  & .w-card{min-width:0;background:rgba(16,22,44,.8);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:12px}
+  & .w-scroll{overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
+  & .w-seg{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:13px;border:1px solid var(--gc-line);background:var(--gc-chip);color:var(--gc-ink);font-size:15px;line-height:1.2}
+  & .w-seg[aria-pressed="true"]{border-color:#ffd479;background:#ffd479;color:#2f260c}
+  & .w-segs{display:flex;flex-wrap:wrap;gap:8px}
+  & .w-msg{color:#ffd479;font-size:14px}
+  & .w-msg:empty{display:none}
+  & .w-dock{flex:none;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:rgba(12,16,36,.78)}
+  & .w-games{display:flex;flex-wrap:wrap;justify-content:center;max-height:24vh}
+  & .w-game{flex:0 0 14.28%;min-width:0;min-height:50px;padding:2px 0;border:none;background:none;color:var(--gc-ink);font-size:14px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+  & .w-pic{flex:none;width:min(42px,88%);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:#1a2140 center/cover no-repeat}
+  & .w-game[aria-pressed="true"]{color:#ffd479}
+  & .w-game[aria-pressed="true"] .w-pic{width:min(48px,100%);border-color:#ffd479}
+  & .w-name{display:none}
+  & .w-search{position:relative;max-width:340px;margin:0 auto 8px}
+  & .w-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#cbd4ea;pointer-events:none}
+  & .w-search input{width:100%;min-height:44px;margin:0;padding:9px 12px 9px 34px;border-radius:13px;border:1px solid var(--gc-line);background:rgba(16,22,44,.8);color:var(--gc-ink);font:600 16px Nunito,system-ui,sans-serif}
+  & .w-search input::placeholder{color:#cbd4ea;opacity:1}
+
+  & .l-main{margin:0 12px 12px;padding:14px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(16,22,44,.8)}
+  & .l-now,& .l-modes,& .l-scope,& .l-main .w-msg,& .l-podium,& .l-rows{flex:none}
+  & .l-win,& .l-list{display:contents}
+  & .l-now{order:1;font-size:22px;line-height:1.2} & .l-modes{order:2} & .l-scope{order:3} & .l-main .w-msg{order:4} & .l-podium{order:5} & .l-rows{order:6}
+  & .l-podium,& .l-rows{list-style:none;margin:0;padding:0}
+  & .l-podium{display:flex;justify-content:center;gap:8px;height:210px}
+  & .l-podium:empty{display:none}
+  & .l-podium li{flex:0 1 33%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;text-align:center}
+  & .l-podium li:nth-child(1){order:2} & .l-podium li:nth-child(2){order:1} & .l-podium li:nth-child(3){order:3}
+  & .l-podium .l-who{max-width:100%;overflow-wrap:anywhere;font-weight:800;font-size:14px;line-height:1.2}
+  & .l-podium .l-pts{font:700 16px/1.2 Fredoka,sans-serif;color:#ffd479}
+  & .l-podium .me .l-who,& .l-podium .me .l-pts{color:#8ff0cb}
+  & .l-bar{flex:0 1 55%;min-height:34px;width:100%;border-radius:14px 14px 0 0;background:#ffd479;color:#1d2540;font:700 30px/1 Fredoka,sans-serif;display:flex;align-items:center;justify-content:center}
+  & li:nth-child(2) .l-bar{flex-basis:40%;background:#c9d3e6} & li:nth-child(3) .l-bar{flex-basis:28%;background:#e8a878}
+  & .l-rows{display:flex;flex-direction:column;gap:6px}
+  & .l-rows li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,.08);border:1px solid transparent}
+  & .l-rows .l-rank{width:26px;font:700 17px/1.3 Fredoka,sans-serif;color:#cbd4ea}
+  & .l-rows .l-who{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:800;font-size:16px}
+  & .l-rows .l-pts{flex:none;font:700 17px/1.3 Fredoka,sans-serif;color:#ffd479}
+  & .l-rows .me{background:rgba(94,230,180,.2);border-color:#5ee6b4} & .l-rows .me .l-pts,& .l-you{color:#8ff0cb}
+  & .l-you{font-size:13px;font-weight:700}
+
+  & .s-look{flex:none;display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:1fr auto;gap:8px 14px;align-items:center}
+  & .s-pic{grid-row:1/3;width:112px;height:120px;border-radius:14px;background:rgba(255,255,255,.88);display:flex;align-items:center;justify-content:center;overflow:hidden}
+  & .s-pic canvas{width:100%;height:100%;object-fit:contain}
+  & .s-pic .ti{font-size:62px;color:#5b2bb5}
+  & .s-dot{display:block;width:62%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 2px rgba(29,37,64,.4)}
+  & .s-pic .s-dot{width:auto;height:66%}
+  & .s-about h2{font-size:21px;line-height:1.2} & .s-about p{font-size:14px;line-height:1.35;color:#dbe3f5} & .s-about .w-msg{color:#ffd479}
+  & .s-buy{width:100%;min-height:46px;padding:6px 12px;border:none;border-radius:13px;background:#ffd479;color:#2f260c;font-size:17px;display:flex;align-items:center;justify-content:center;gap:6px}
+  & .s-buy:disabled{background:#39425f;color:#dbe3f5;cursor:not-allowed}
+  & .s-done{color:#8ff0cb;background:rgba(94,230,180,.16)}
+  & .s-body{flex:1;min-height:0}
+  & .s-body h2{font-size:20px;line-height:1.2} & .s-body h3{font-size:16px;font-weight:600;line-height:1.3;margin:12px 0 8px}
+  & .s-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  & .s-tile{position:relative;min-width:0;padding:10px 5px;border:2px solid transparent;border-radius:16px;background:rgba(255,255,255,.1);color:var(--gc-ink);font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:6px}
+  & .s-tile[aria-pressed="true"]{border-color:#ffd479}
+  & .s-ico{flex:none;width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.14);color:#ffd479;font-size:25px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  & .s-ico.light{background:rgba(255,255,255,.88)} & .s-ico canvas{width:100%;height:100%}
+  & .s-cost{margin-top:auto;display:inline-flex;align-items:center;gap:4px;color:#ffd479} & .s-cost.far{color:#b4bfd9} & .s-cost.got{color:#8ff0cb}
+  & .s-have{position:absolute;top:6px;right:6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ffd479;color:#2f260c;font-size:13px;line-height:22px}
+
+  @media (min-width:700px){
+    & .w-top{padding:14px 24px} & .w-title{font-size:30px}
+    & .w-main{flex-direction:row;gap:18px;padding:0 24px 18px} & .w-card{padding:20px}
+    & .w-dock{padding:10px 24px calc(12px + env(safe-area-inset-bottom))}
+    & .w-game{flex:1 1 92px;max-width:170px;justify-content:flex-start;padding:2px 4px}
+    & .w-pic{width:56px;margin-top:10px} & .w-game[aria-pressed="true"] .w-pic{width:66px;margin-top:0}
+    & .w-name{display:block;text-align:center}
+    & .l-main{margin:0;padding:0 24px 18px;border:none;border-radius:0;background:none;overflow:hidden}
+    & .l-win,& .l-list{display:flex;flex-direction:column;gap:12px}
+    & .l-win{flex:0 1 42%;padding-bottom:0} & .l-list{flex:1 1 0}
+    & .l-now{font-size:28px}
+    & .l-podium{flex:1;min-height:0;height:auto} & .l-podium .l-who{font-size:17px} & .l-podium .l-pts{font-size:20px} & .l-bar{font-size:46px}
+    & .l-rows{gap:7px}
+    & .s-look{flex:0 1 34%;display:flex;flex-direction:column;align-items:stretch;gap:14px}
+    & .s-pic{flex:1;min-height:0;width:100%;height:auto} & .s-pic .ti{font-size:clamp(56px,16vh,150px)}
+    & .s-about h2{font-size:27px} & .s-about p{font-size:16px} & .s-buy{min-height:54px;font-size:20px}
+    & .s-body h2{font-size:27px} & .s-body h3{font-size:18px}
+    & .s-tiles{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px} & .s-tile{font-size:16px;padding:14px 6px}
+    & .s-ico{width:58px;height:58px;font-size:30px}
   }
-  const PICKER_SEARCH_HTML =
-    '<div data-gsearch-wrap style="display:none;position:relative;margin-bottom:8px">' +
-      '<i class="ti ti-search" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--gc-muted);pointer-events:none"></i>' +
-      '<input data-gsearch type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" style="width:100%;box-sizing:border-box;' +
-      'padding:9px 12px 9px 32px;border-radius:11px;border:1px solid var(--gc-line);background:var(--gc-field);color:var(--gc-field-ink);font:600 14px Nunito,system-ui,sans-serif">' +
-    '</div>';
-  function pickerShellHtml(attr) {
-    return '<div ' + attr + '>' + PICKER_SEARCH_HTML +
-      '<div data-grow role="tablist" style="display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;' +
-      '-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px"></div>' +
-    '</div>';
+  @media (min-width:700px) and (orientation:portrait){
+    & .s-pic{max-height:420px} & .l-bar{max-height:320px}
+  }
+  @media (min-width:700px) and (max-height:560px){
+    & .w-top{padding:6px 16px} & .w-title{font-size:23px} & .w-main{gap:12px;padding:0 16px 8px} & .w-card{padding:12px} & .l-win{padding-bottom:0}
+    & .w-dock{padding:4px 16px calc(4px + env(safe-area-inset-bottom))} & .w-name{display:none} & .w-pic,& .w-game[aria-pressed="true"] .w-pic{width:42px;margin:0}
+    & .l-now{font-size:20px} & .l-podium .l-who{font-size:14px} & .l-podium .l-pts{font-size:15px} & .l-bar{font-size:24px;min-height:26px} & .l-win,& .l-list{gap:8px}
+    & .s-look{gap:8px} & .s-about h2{font-size:19px} & .s-about p{font-size:13px} & .s-buy{min-height:44px;font-size:16px} & .s-pic .ti{font-size:40px}
+  }`.replace(/&/g, ':is(#gc-lb,#gc-store)');
+
+  // opts: id, label, main (HTML), games (data-* attribute of the dock), coins, onClick, onSearch
+  function buildWorld(opts) {
+    if (!document.getElementById('gc-world-css')) {
+      const st = document.createElement('style'); st.id = 'gc-world-css'; st.textContent = WORLD_CSS; document.head.appendChild(st);
+    }
+    const wrap = document.createElement('div');
+    wrap.id = opts.id;
+    wrap.style.display = 'none';
+    wrap.innerHTML = '<div class="w-bg"></div><div class="w" role="dialog" aria-label="' + opts.label + '">' +
+      '<div class="w-top"><div class="w-title">' + opts.label + '</div>' + (opts.coins ? '<span data-coins class="w-coins"></span>' : '') +
+        '<button data-close class="w-close" aria-label="Close"><i class="ti ti-x"></i></button></div>' +
+      opts.main +
+      '<div class="w-dock" ' + opts.games + '>' +
+        '<div data-gsearch-wrap class="w-search" style="display:none"><i class="ti ti-search"></i>' +
+          '<input data-gsearch type="search" placeholder="Search games" aria-label="Search games" autocomplete="off"></div>' +
+        '<div data-grow class="w-games w-scroll"></div>' +
+      '</div></div>';
+    wrap.addEventListener('click', opts.onClick);
+    wirePickerSearch(wrap.querySelector('[' + opts.games + ']'), opts.onSearch);
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+  const picStyle = (url) => url ? ' style="background-image:url(\'' + escapeHtml(url) + '\')"' : '';
+  // Show the chosen game's picture and its place in the dock. The dock is only rebuilt when
+  // the set of games shown changes, so picking one doesn't lose the keyboard focus.
+  // games: [{ key, name, pic }]; attrName: data-* attribute set to each game's key.
+  function renderWorld(wrap, rootSel, games, attrName, activeKey) {
+    const root = wrap.querySelector(rootSel), row = root.querySelector('[data-grow]');
+    const { shown, query } = pickerFilter(root, games);
+    const sig = shown.map((g) => g.key).join('|') + (shown.length ? '' : query);
+    if (row.getAttribute('data-sig') !== sig) {
+      row.setAttribute('data-sig', sig);
+      row.innerHTML = shown.length
+        ? shown.map((g) => '<button class="w-game" ' + attrName + '="' + escapeHtml(g.key) + '" aria-label="' + escapeHtml(g.name) + '"><span class="w-pic"' + picStyle(g.pic) + '></span><span class="w-name">' + escapeHtml(g.name) + '</span></button>').join('')
+        : '<span style="padding:8px">No games match “' + escapeHtml(query) + '”</span>';
+    }
+    row.querySelectorAll('[' + attrName + ']').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(attrName) === activeKey)));
+    const g = games.find((x) => x.key === activeKey);
+    wrap.querySelector('.w-bg').style.backgroundImage = g && g.pic ? "url('" + g.pic + "')" : '';
+  }
+  function showWorld(wrap, scrollSel) {
+    wrap.style.display = 'block';
+    wrap.querySelectorAll(scrollSel).forEach((el) => { el.scrollTop = 0; });
+    const on = wrap.querySelector('.w-game[aria-pressed="true"]');
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
   // Show the search box once there are enough games, and apply what's typed in it.
   function pickerFilter(root, games) {
@@ -575,21 +709,6 @@
     root.querySelector('[data-gsearch-wrap]').style.display = searchable ? 'block' : 'none';
     const query = searchable ? root.querySelector('[data-gsearch]').value.trim() : '';
     return { query, shown: query ? games.filter((g) => g.name.toLowerCase().indexOf(query.toLowerCase()) >= 0) : games };
-  }
-  // games: [{ key, name }]. attrName: data-* attribute set to each chip's key.
-  function renderPicker(root, games, attrName, activeKey) {
-    const row = root.querySelector('[data-grow]');
-    const { shown, query } = pickerFilter(root, games);
-    row.innerHTML = shown.length
-      ? shown.map((g) => chipHtml(g.name, attrName + '="' + escapeHtml(g.key) + '"', g.key === activeKey)).join('')
-      : '<span style="color:var(--gc-muted);font-size:13px;padding:8px 2px">No games match “' + escapeHtml(query) + '”</span>';
-    // Keep the selected game visible without scrolling the page itself.
-    const on = row.querySelector('[aria-pressed="true"]');
-    if (on && row.scrollWidth > row.clientWidth) {
-      const l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth;
-      if (l < row.scrollLeft) row.scrollLeft = l - 8;
-      else if (r > row.scrollLeft + row.clientWidth) row.scrollLeft = r - row.clientWidth + 8;
-    }
   }
   // Wire a picker's search box: re-render as you type; Enter picks the first match.
   function wirePickerSearch(root, rerender) {
@@ -604,68 +723,94 @@
 
   function buildStore() {
     if (storeEl) return storeEl;
-    const wrap = document.createElement('div');
-    wrap.id = 'gc-store';
-    // Full-screen overlay (great on iPad/phone); content is a centered column so it
-    // stays readable on wide desktop screens too.
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;display:none;' +
-      'background:var(--gc-plate-bg) var(--gc-plate, none) center/cover no-repeat;font:600 14px/1.4 Nunito,system-ui,sans-serif;overflow:auto';
-    wrap.innerHTML =
-      '<div role="dialog" aria-label="Store" style="color:var(--gc-ink);width:100%;max-width:600px;' +
-      'margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));' +
-      'box-sizing:border-box;min-height:100%">' +
-      '<div style="background:var(--gc-panel);border:1px solid var(--gc-line);border-radius:20px;backdrop-filter:blur(8px);box-shadow:var(--gc-shadow);padding:20px 18px;margin:14px 0">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between">' +
-          '<div style="font-family:Fredoka,sans-serif;font-size:24px;font-weight:700">Store</div>' +
-          '<div style="display:flex;align-items:center;gap:10px">' +
-            '<span data-coins style="display:inline-flex;align-items:center;gap:6px;background:var(--gc-chip);border:1px solid var(--gc-chip-line);color:var(--gc-coin);font-family:Fredoka,sans-serif;font-weight:600;font-size:16px;border-radius:20px;padding:5px 13px"><i class="ti ti-coin"></i> 0</span>' +
-            '<button data-close aria-label="Close" style="border:none;background:var(--gc-field);color:var(--gc-field-ink);border-radius:11px;width:38px;height:38px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x"></i></button>' +
-          '</div>' +
-        '</div>' +
-        '<div style="margin:16px 0">' + pickerShellHtml('data-tabs') + '</div>' +
-        '<div data-msg style="min-height:16px;color:var(--gc-accent-ink);font-weight:700;font-size:12px;margin-bottom:6px"></div>' +
-        '<div data-body></div>' +
-      '</div>' +
-      '</div>';
-    wrap.addEventListener('click', onStoreClick);
-    wirePickerSearch(wrap.querySelector('[data-tabs]'), renderStoreTabs);
-    document.body.appendChild(wrap);
-    storeEl = wrap;
-    return wrap;
+    storeEl = buildWorld({ id: 'gc-store', label: 'Store', coins: true, games: 'data-tabs', onClick: onStoreClick, onSearch: renderStoreTabs, main:
+      '<div class="w-main">' +
+        '<section class="w-card s-look">' +
+          '<div data-look-pic class="s-pic"></div>' +
+          '<div class="s-about"><h2 data-look-name></h2><p data-look-sub></p><p data-msg class="w-msg" role="status"></p></div>' +
+          '<div data-look-act></div>' +
+        '</section>' +
+        '<section data-body class="w-card s-body w-scroll"></section>' +
+      '</div>' });
+    return storeEl;
   }
 
   function storeMsg(t) { const m = storeEl && storeEl.querySelector('[data-msg]'); if (m) m.textContent = t || ''; }
 
-  // A concentric-ring target preview from 5 band colours (centre -> outer).
-  function targetSwatch(rings) {
-    const stops = rings.map((c, i) => c + ' ' + (i * 20) + '% ' + ((i + 1) * 20) + '%').join(',');
-    return '<span style="flex:none;width:44px;height:48px;border-radius:11px;background:var(--gc-field);border:1px solid var(--gc-line);display:flex;align-items:center;justify-content:center">' +
-      '<span style="width:32px;height:32px;border-radius:50%;background:radial-gradient(circle,' + stops + ');box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 8px rgba(0,0,0,.25)"></span></span>';
+
+  // Everything the shown game sells, as [{ title, looks, list: [entry] }].
+  // entry: { id, title, sub, art, price, have, state, attr }. `state` is '' while it can be
+  // bought, 'Equip' once it's unlocked, or what it already is ('Owned', 'Equipped', 'Maxed').
+  // `attr` is what the big button carries, for onStoreClick.
+  function storeSections() {
+    const cat = STORE_CATALOG[storeTab], items = storeUser.items || {}, owned = storeUser.ownedAvatars || [], out = [];
+    const add = (title, looks, list) => { if (list.length) out.push({ title, looks, list }); };
+    add('Power-ups', false, (cat.items || []).map((it) => {
+      const have = items[it.key] || 0, kept = it.permanent && have > 0;
+      return { id: 'i:' + it.key, title: it.name, sub: it.desc, art: { icon: it.icon }, price: it.price, have: it.permanent ? 0 : have,
+               state: kept ? 'Owned' : '', attr: 'data-item="' + it.key + '"' };
+    }));
+    add('Skins', true, (cat.skins || []).map((sk) => {
+      const has = owned.indexOf(sk.key) >= 0, on = storeUser.avatarKey === sk.key;
+      return { id: 's:' + sk.key, title: sk.name, sub: 'A skin for ' + cat.name, art: { skin: sk.key }, price: sk.price,
+               state: on ? 'Equipped' : has ? 'Equip' : '', attr: (has ? 'data-equip="' : 'data-avatar="') + sk.key + '"' };
+    }));
+    add('Upgrades', false, (cat.upgrades || []).map((up, i) => {
+      const lv = up.levels.filter((l) => (items[l.key] || 0) > 0).length, next = up.levels[lv];
+      return { id: 'u:' + i, title: up.name, sub: up.desc + ' · Level ' + lv + ' of ' + up.levels.length, art: { icon: up.icon }, price: next && next.price,
+               state: next ? '' : 'Maxed', attr: next ? 'data-item="' + next.key + '"' : '' };
+    }));
+    // Local-equip groups (skins/colours): bought against the wallet, equipped client-side.
+    (cat.locals || []).forEach((grp, gi) => {
+      const pref = global.GameCenter.getPref(grp.prefKey, grp.default);
+      add(grp.title, true, grp.choices.map((col) => {
+        const has = !col.key || (items[col.key] || 0) > 0;
+        return { id: 'l:' + gi + ':' + col.pref, title: col.name, sub: grp.title, art: { rings: col.rings, swatch: col.swatch }, price: col.price,
+                 state: !has ? '' : pref === col.pref ? 'Equipped' : 'Equip', attr: has ? 'data-lequip="' + gi + '|' + col.pref + '"' : 'data-litem="' + col.key + '"' };
+      }));
+    });
+    return out;
   }
-  function rowHtml(opts) {
-    // opts: skinKey?, rings?, swatch?, title, sub, btnLabel, btnAttr, disabled, done
-    const sw = opts.skinKey
-      ? '<canvas data-skin="' + opts.skinKey + '" width="44" height="48" style="flex:none;width:44px;height:48px;border-radius:11px;background:var(--gc-field);border:1px solid var(--gc-line)"></canvas>'
-      : (opts.rings && opts.rings.length)
-      ? targetSwatch(opts.rings)
-      : opts.swatch
-      ? '<span style="flex:none;width:44px;height:48px;border-radius:11px;background:var(--gc-field);border:1px solid var(--gc-line);display:flex;align-items:center;justify-content:center"><span style="width:26px;height:26px;border-radius:50%;background:' + opts.swatch + ';box-shadow:0 0 12px ' + opts.swatch + '"></span></span>'
-      : '';
-    const btn = opts.done
-      ? '<span style="flex:none;color:var(--gc-accent2);font-weight:800;font-size:13px;display:inline-flex;align-items:center;gap:5px"><i class="ti ti-check"></i> ' + escapeHtml(opts.btnLabel) + '</span>'
-      : '<button ' + opts.btnAttr + (opts.disabled ? ' disabled' : '') +
-        ' style="flex:none;border:none;border-radius:11px;padding:8px 13px;font-family:Fredoka,sans-serif;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:5px;cursor:' +
-        (opts.disabled ? 'not-allowed' : 'pointer') + ';background:' + (opts.disabled ? 'var(--gc-field)' : 'var(--gc-accent)') +
-        ';color:' + (opts.disabled ? 'var(--gc-muted)' : 'var(--gc-on-accent)') + '">' + coinLabel(opts.btnLabel) + '</button>';
-    return '<div style="display:flex;align-items:center;gap:11px;padding:10px 2px;border-bottom:1px solid var(--gc-row-line)">' +
-      sw + '<div style="flex:1;min-width:0"><div style="font-weight:800;color:var(--gc-ink)">' + escapeHtml(opts.title) + '</div>' +
-      '<div style="color:var(--gc-muted);font-size:12px;font-weight:600">' + escapeHtml(opts.sub || '') + '</div></div>' + btn + '</div>';
+  // A skin, a colour (or a target made of 5 rings, centre outwards), or an icon.
+  function artHtml(art) {
+    if (art.skin) return '<canvas data-skin="' + art.skin + '" width="480" height="480"></canvas>';
+    const fill = art.rings && art.rings.length
+      ? 'radial-gradient(circle closest-side,' + art.rings.map((c, i) => c + ' ' + (i * 20) + '% ' + ((i + 1) * 20) + '%').join(',') + ')' : art.swatch;
+    return fill ? '<span class="s-dot" style="background:' + fill + '"></span>' : '<i class="ti ti-' + escapeHtml(art.icon || 'sparkles') + '"></i>';
+  }
+  function drawSkins(root) { root.querySelectorAll('canvas[data-skin]').forEach((cv) => renderSkin(cv.getAttribute('data-skin'), cv, 8, 8)); }
+  function tileHtml(e) {
+    const cost = e.state
+      ? '<span class="s-cost got"><i class="ti ti-check"></i> ' + (e.state === 'Equip' ? 'Unlocked' : e.state) + '</span>'
+      : '<span class="s-cost' + ((storeUser.coins || 0) < e.price ? ' far' : '') + '"><i class="ti ti-coin"></i> ' + e.price + '</span>';
+    return '<button class="s-tile" data-pick="' + escapeHtml(e.id) + '"><span class="s-ico' + (e.art.skin ? ' light' : '') + '">' + artHtml(e.art) + '</span>' +
+      escapeHtml(e.title) + cost + (e.have ? '<span class="s-have" aria-label="You own ' + e.have + '">' + e.have + '</span>' : '') + '</button>';
+  }
+  // The big preview of the picked item, with its one button.
+  function renderLook(sections) {
+    const all = sections.reduce((a, s) => a.concat(s.list), []);
+    const looks = sections.filter((s) => s.looks).reduce((a, s) => a.concat(s.list), []);
+    // Nothing picked yet: show something to wear that they don't have, else the first thing.
+    const e = all.find((x) => x.id === storePick) || looks.find((x) => !x.state) || all[0];
+    if (!e) return;
+    storePick = e.id;
+    const short = e.state ? 0 : e.price - (storeUser.coins || 0);
+    const q = (sel) => storeEl.querySelector(sel);
+    q('[data-look-pic]').innerHTML = artHtml(e.art);
+    q('[data-look-name]').textContent = e.title;
+    q('[data-look-sub]').textContent = e.sub + (e.have ? ' · You own ' + e.have : '');
+    q('[data-look-act]').innerHTML = storeUser.guest && short > 0 ? ''   // guests get "Create account" there instead
+      : e.state && e.state !== 'Equip'
+      ? '<div class="s-buy s-done"><i class="ti ti-check"></i> ' + e.state + '</div>'
+      : '<button class="s-buy" ' + e.attr + (short > 0 ? ' disabled' : '') + '>' +
+        (e.state ? 'Equip' : short > 0 ? 'Need ' + short + ' more <i class="ti ti-coin"></i>' : 'Buy for <i class="ti ti-coin"></i> ' + e.price) + '</button>';
+    drawSkins(q('[data-look-pic]'));
+    storeEl.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-pick') === e.id)));
   }
 
   function renderStoreTabs() {
     if (!storeEl) return;
-    renderPicker(storeEl.querySelector('[data-tabs]'),
-      STORE_TABS.map((g) => ({ key: g, name: STORE_CATALOG[g].name })), 'data-tab', storeTab);
+    renderWorld(storeEl, '[data-tabs]', STORE_TABS.map((g) => ({ key: g, name: STORE_CATALOG[g].name, pic: STORE_CATALOG[g].pic })), 'data-tab', storeTab);
   }
 
   function renderStore() {
@@ -673,81 +818,19 @@
     storeEl.querySelector('[data-coins]').innerHTML = '<i class="ti ti-coin"></i> ' + ((storeUser && storeUser.coins) || 0);
     renderStoreTabs();
     const body = storeEl.querySelector('[data-body]');
-    if (!storeUser) { body.innerHTML = ''; return; }
-    const cat = STORE_CATALOG[storeTab];
-    const coins = storeUser.coins || 0;
-    const items = storeUser.items || {};
-    const owned = storeUser.ownedAvatars || [];
-    let html = (cat.items && cat.items.length)
-      ? '<div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gc-muted);margin:6px 0 4px">Power-ups</div>'
-      : '';
-    (cat.items || []).forEach((it) => {
-      const have = items[it.key] || 0;
-      const ownedPerm = it.permanent && have > 0;
-      html += rowHtml({
-        title: it.name,
-        sub: it.desc + (it.permanent ? '' : ' · You own ' + have),
-        btnLabel: ownedPerm ? 'Owned' : '★ ' + it.price,
-        btnAttr: 'data-item="' + it.key + '"',
-        disabled: !ownedPerm && coins < it.price,
-        done: ownedPerm,
-      });
-    });
-    if (cat.skins && cat.skins.length) {
-      html += '<div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gc-muted);margin:14px 0 4px">Skins</div>';
-      cat.skins.forEach((sk) => {
-        const isOwned = owned.indexOf(sk.key) >= 0;
-        const equipped = storeUser.avatarKey === sk.key;
-        html += rowHtml({
-          skinKey: sk.key,
-          title: sk.name,
-          sub: equipped ? 'Currently worn' : isOwned ? 'Unlocked' : 'Premium skin',
-          btnLabel: equipped ? 'Equipped' : isOwned ? 'Equip' : '★ ' + sk.price,
-          btnAttr: isOwned ? 'data-equip="' + sk.key + '"' : 'data-avatar="' + sk.key + '"',
-          disabled: !isOwned && coins < sk.price,
-          done: equipped,
-        });
-      });
+    if (!storeUser || !STORE_CATALOG[storeTab]) {
+      body.innerHTML = '';
+      ['pic', 'name', 'sub', 'act'].forEach((k) => { storeEl.querySelector('[data-look-' + k + ']').innerHTML = ''; });
+      return;
     }
-    if (cat.upgrades && cat.upgrades.length) {
-      html += '<div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gc-muted);margin:14px 0 4px">Upgrades</div>';
-      cat.upgrades.forEach((up) => {
-        let lv = 0;
-        up.levels.forEach((l) => { if ((items[l.key] || 0) > 0) lv++; });
-        const maxed = lv >= up.levels.length;
-        const next = maxed ? null : up.levels[lv];
-        html += rowHtml({
-          title: up.name + ' · Lv ' + lv + '/' + up.levels.length,
-          sub: up.desc,
-          btnLabel: maxed ? 'Maxed' : '★ ' + next.price,
-          btnAttr: maxed ? '' : 'data-item="' + next.key + '"',
-          disabled: !maxed && coins < next.price,
-          done: maxed,
-        });
-      });
-    }
-    // Local-equip groups (skins/colours): bought against the wallet, equipped client-side.
-    (cat.locals || []).forEach((grp, gi) => {
-      const pref = global.GameCenter.getPref(grp.prefKey, grp.default);
-      html += '<div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gc-muted);margin:14px 0 4px">' + escapeHtml(grp.title) + '</div>';
-      grp.choices.forEach((col) => {
-        const free = !col.key;
-        const isOwned = free || (items[col.key] || 0) > 0;
-        const equipped = isOwned && pref === col.pref;
-        html += rowHtml({
-          swatch: col.swatch,
-          rings: col.rings,
-          title: col.name,
-          sub: equipped ? 'Currently worn' : isOwned ? (free ? 'Free' : 'Unlocked') : grp.title,
-          btnLabel: equipped ? 'Equipped' : isOwned ? 'Equip' : '★ ' + col.price,
-          btnAttr: isOwned ? 'data-lequip="' + gi + '|' + col.pref + '"' : 'data-litem="' + col.key + '"',
-          disabled: !isOwned && coins < col.price,
-          done: equipped,
-        });
-      });
-    });
-    body.innerHTML = html;
-    body.querySelectorAll('canvas[data-skin]').forEach((cv) => renderSkin(cv.getAttribute('data-skin'), cv));
+    const sections = storeSections();
+    // A redraw (after buying something) keeps the keyboard focus where it was.
+    const at = document.activeElement, focus = at && storeEl.contains(at) && (at.closest('[data-pick]') ? '[data-pick="' + at.getAttribute('data-pick') + '"]' : at.closest('[data-look-act]') ? '[data-look-act] button' : '');
+    body.innerHTML = '<h2>' + escapeHtml(STORE_CATALOG[storeTab].name) + '</h2>' +
+      sections.map((s) => '<h3>' + escapeHtml(s.title) + '</h3><div class="s-tiles">' + s.list.map(tileHtml).join('') + '</div>').join('');
+    drawSkins(body);
+    renderLook(sections);
+    const back = focus && storeEl.querySelector(focus); if (back) back.focus({ preventScroll: true });
   }
 
   function finishTxn(r, okMsg) {
@@ -761,9 +844,14 @@
     // closest() so a click on an icon/label INSIDE a button still resolves to the
     // button's data-* (otherwise the X close + buy buttons "don't always work").
     const attr = (sel, name) => { const el = t.closest && t.closest(sel); return el ? el.getAttribute(name) : null; };
-    if (t === storeEl || (t.closest && t.closest('[data-close]'))) { closeStore(); return; }
+    if (t.closest && t.closest('[data-close]')) { closeStore(); return; }
     const tab = attr('[data-tab]', 'data-tab');
-    if (tab) { storeTab = tab; try { localStorage.setItem('lastStoreTab', tab); } catch (x) {} storeMsg(''); renderStore(); return; }
+    if (tab) {
+      storeTab = tab; storePick = null; try { localStorage.setItem('lastStoreTab', tab); } catch (x) {}
+      renderStore(); storeGreet(); storeEl.querySelector('[data-body]').scrollTop = 0; return;
+    }
+    const pick = attr('[data-pick]', 'data-pick');
+    if (pick) { storePick = pick; storeGreet(); renderLook(storeSections()); return; }
     const item = attr('[data-item]', 'data-item');
     if (item) { GameCenter.buy('item', item).then((r) => finishTxn(r, 'Bought!')); return; }
     const av = attr('[data-avatar]', 'data-avatar');
@@ -793,13 +881,17 @@
     if (game && STORE_CATALOG[game]) storeTab = game;
     else { let last = null; try { last = localStorage.getItem('lastStoreTab'); } catch (x) {} storeTab = STORE_CATALOG[last] ? last : STORE_TABS[0]; }
     try { localStorage.setItem('lastStoreTab', storeTab); } catch (x) {}
-    storeEl.style.display = 'block';
-    storeMsg('Loading…');
+    storePick = null; renderStore(); showWorld(storeEl, '[data-body]');
+    storeMsg(storeUser ? '' : 'Loading…');
     try { window.dispatchEvent(new CustomEvent('gc:storeopen')); } catch (e) {}
     const r = await GameCenter.me();
     if (!r.ok) { storeUser = null; renderStore(); storeMsg('Sign in to shop.'); return; }
-    storeUser = r.data; setAuthUser(storeUser); storeMsg(''); renderStore();
-    if (storeUser.guest) storeEl.querySelector('[data-msg]').innerHTML = joinNote('Coins need an account.');
+    storeUser = r.data; setAuthUser(storeUser); renderStore(); storeGreet();
+  }
+  // The line under the picked item: empty, or for a guest how to start earning coins.
+  function storeGreet() {
+    storeMsg('');
+    if (storeUser && storeUser.guest) storeEl.querySelector('[data-msg]').innerHTML = joinNote('Coins need an account.');
   }
   function closeStore() {
     if (storeEl) storeEl.style.display = 'none';
@@ -815,90 +907,29 @@
   });
 
   // ===== Shared leaderboards: full-screen, every game + mode in one place =====
-  // Edge to edge, and nothing ever scrolls sideways. Wide screens: games down the left,
-  // scores on the right, each scrolling up and down by itself. Phones: a grid of game
-  // tiles on top, scores below, one page.
   let LB_BOARDS = [];   // built from the manifest by buildFromManifest()
-  const LB_CSS = `
-  #gc-lb{position:fixed;inset:0;z-index:100000;overflow:hidden;background:var(--gc-plate-bg) var(--gc-plate,none) center/cover no-repeat;font:600 15px/1.4 Nunito,system-ui,sans-serif}
-  #gc-lb *{box-sizing:border-box}
-  #gc-lb .lb{display:flex;flex-direction:column;height:100%;color:var(--gc-ink);background:var(--gc-panel);text-align:left;
-    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
-  #gc-lb .lb-top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--gc-line)}
-  #gc-lb .lb-title{font:700 24px/1.2 Fredoka,sans-serif}
-  #gc-lb .lb-close{flex:none;border:none;background:var(--gc-field);color:var(--gc-field-ink);border-radius:12px;width:44px;height:44px;font-size:21px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-  #gc-lb .lb-body{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-  #gc-lb .lb-games{padding:14px 16px 4px}
-  #gc-lb .lb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:44vh;overflow:hidden auto}
-  #gc-lb .lb-game{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;margin:0;padding:6px 4px;border-radius:14px;border:2px solid transparent;background:none;color:var(--gc-ink);font:600 12px/1.15 Fredoka,sans-serif;text-align:center;cursor:pointer}
-  #gc-lb .lb-game[aria-pressed="true"]{border-color:var(--gc-accent);background:rgba(var(--gc-accent-rgb),.13)}
-  #gc-lb .lb-name{max-width:100%;overflow-wrap:break-word}
-  #gc-lb .lb-pic{flex:none;width:52px;height:52px;border-radius:13px;background:var(--gc-field) center/cover no-repeat}
-  #gc-lb .lb-main{padding:10px 16px calc(24px + env(safe-area-inset-bottom))}
-  #gc-lb .lb-now{font:700 22px/1.2 Fredoka,sans-serif;margin:0 0 10px}
-  #gc-lb .lb-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 10px}
-  #gc-lb .lb-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
-  #gc-lb .lb-seg{margin:0;min-height:42px;padding:8px 14px;border-radius:12px;border:1px solid var(--gc-line);background:var(--gc-chip);color:var(--gc-muted);font:600 14px/1.2 Fredoka,sans-serif;cursor:pointer}
-  #gc-lb .lb-seg[aria-pressed="true"]{border-color:var(--gc-accent);background:var(--gc-accent);color:var(--gc-on-accent)}
-  #gc-lb button:focus-visible{outline:3px solid var(--gc-accent-ink);outline-offset:-3px}
-  #gc-lb .lb-msg{min-height:16px;color:var(--gc-accent-ink);font-weight:700;font-size:14px;margin-bottom:6px}
-  @media (min-width:700px){
-    #gc-lb .lb-top{padding:14px 24px} #gc-lb .lb-title{font-size:28px}
-    #gc-lb .lb-body{display:flex;overflow:hidden}
-    #gc-lb .lb-games{flex:none;width:clamp(230px,26vw,320px);padding:14px 12px calc(14px + env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain;border-right:1px solid var(--gc-line)}
-    #gc-lb .lb-grid{display:flex;flex-direction:column;gap:4px;max-height:none;overflow:visible}
-    #gc-lb .lb-game{flex:none;flex-direction:row;gap:12px;padding:7px 10px;font-size:16px;text-align:left}
-    #gc-lb .lb-name{min-width:0}
-    #gc-lb .lb-main{flex:1;min-width:0;padding:20px 24px calc(28px + env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain}
-    #gc-lb .lb-now{font-size:26px}
-    #gc-lb .lb-modes,#gc-lb .lb-scope{display:flex;flex-wrap:wrap}
-  }`;
 
   let lbEl = null, lbIdx = 0, lbScope = 'global', lbMyName = null, lbLoad = 0;
 
   function buildLb() {
     if (lbEl) return lbEl;
-    const wrap = document.createElement('div');
-    wrap.id = 'gc-lb';
-    wrap.style.display = 'none';
-    wrap.innerHTML = '<style>' + LB_CSS + '</style>' +
-      '<div class="lb" role="dialog" aria-label="Leaderboards">' +
-        '<div class="lb-top"><div class="lb-title">Leaderboards</div>' +
-          '<button data-close class="lb-close" aria-label="Close"><i class="ti ti-x"></i></button></div>' +
-        '<div class="lb-body">' +
-          '<div class="lb-games" data-lbgames>' + PICKER_SEARCH_HTML + '<div data-grow class="lb-grid"></div></div>' +
-          '<div class="lb-main">' +
-            '<div data-now class="lb-now"></div>' +
-            '<div data-boards class="lb-modes"></div>' +
-            '<div data-scopes class="lb-scope"></div>' +
-            '<div data-msg class="lb-msg"></div>' +
-            '<ol data-list style="list-style:none;margin:0;padding:0"></ol>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-    wrap.addEventListener('click', onLbClick);
-    wirePickerSearch(wrap.querySelector('[data-lbgames]'), renderLb);
-    document.body.appendChild(wrap);
-    lbEl = wrap;
-    return wrap;
+    lbEl = buildWorld({ id: 'gc-lb', label: 'Leaderboards', games: 'data-lbgames', onClick: onLbClick, onSearch: renderLb, main:
+      '<div class="w-main l-main w-scroll">' +
+        '<section class="w-card l-win">' +
+          '<h2 data-now class="l-now"></h2>' +
+          '<div data-boards class="w-segs l-modes"></div>' +
+          '<ol data-podium class="l-podium" aria-label="Top three"></ol>' +
+        '</section>' +
+        '<section class="w-card l-list w-scroll">' +
+          '<div data-scopes class="w-segs l-scope"></div>' +
+          '<div data-msg class="w-msg" role="status"></div>' +
+          '<ol data-list class="l-rows" start="4"></ol>' +
+        '</section>' +
+      '</div>' });
+    return lbEl;
   }
   function lbSeg(label, attr, active) {
-    return '<button class="lb-seg" ' + attr + ' aria-pressed="' + active + '">' + escapeHtml(label) + '</button>';
-  }
-  // The game tiles. Only rebuilt when the set of games shown changes, so picking a game
-  // doesn't reload the pictures or lose the keyboard focus.
-  function renderLbGames(games, activeKey) {
-    const root = lbEl.querySelector('[data-lbgames]'), row = root.querySelector('[data-grow]');
-    const { shown, query } = pickerFilter(root, games);
-    const sig = shown.map((g) => g.key).join('|') + (shown.length ? '' : query);
-    if (row.getAttribute('data-sig') !== sig) {
-      row.setAttribute('data-sig', sig);
-      row.innerHTML = shown.length
-        ? shown.map((g) => '<button class="lb-game" data-lbgame="' + escapeHtml(g.key) + '"><span class="lb-pic"' +
-            (g.pic ? ' style="background-image:url(\'' + escapeHtml(g.pic) + '\')"' : '') + '></span><span class="lb-name">' + escapeHtml(g.name) + '</span></button>').join('')
-        : '<span style="grid-column:1/-1;color:var(--gc-muted);padding:8px 2px">No games match “' + escapeHtml(query) + '”</span>';
-    }
-    row.querySelectorAll('[data-lbgame]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-lbgame') === activeKey)));
+    return '<button class="w-seg" ' + attr + ' aria-pressed="' + active + '">' + escapeHtml(label) + '</button>';
   }
   // Games that have boards, in manifest order: [{ key: slug, name, pic, boards: [LB_BOARDS idx] }].
   function lbGames() {
@@ -916,7 +947,7 @@
   function renderLb() {
     const games = lbGames();
     const cur = LB_BOARDS[lbIdx];
-    renderLbGames(games, cur && cur.slug);
+    renderWorld(lbEl, '[data-lbgames]', games, 'data-lbgame', cur && cur.slug);
     lbEl.querySelector('[data-now]').textContent = cur ? cur.gameName : '';
     // Mode sub-tabs for the selected game (hidden when it has a single board).
     const g = cur && games.find((x) => x.key === cur.slug);
@@ -932,35 +963,29 @@
   function lbMsg(t) { const m = lbEl && lbEl.querySelector('[data-msg]'); if (m) m.textContent = t || ''; }
   async function loadLbList() {
     const board = LB_BOARDS[lbIdx];
-    const list = lbEl.querySelector('[data-list]');
-    list.innerHTML = ''; lbMsg('Loading…');
+    const list = lbEl.querySelector('[data-list]'), podium = lbEl.querySelector('[data-podium]');
+    podium.innerHTML = list.innerHTML = ''; lbMsg('Loading…');
     const load = ++lbLoad;
     const r = await GameCenter.leaderboard(board.game, lbScope);
     if (load !== lbLoad) return;   // another board was picked while this one loaded
     if (!r.ok) { lbMsg(lbScope === 'personal' ? 'Sign in to see your runs.' : (r.error || 'Could not load.')); return; }
     const rows = r.data || [];
     if (!rows.length) { lbMsg(lbScope === 'personal' ? 'No runs yet — go play!' : 'No scores yet. Be the first!'); return; }
-    lbMsg('');
+    lbMsg(rows.length > 3 ? '' : lbScope === 'personal' ? 'Keep playing to fill up this list!' : 'There’s room here for more players!');
     if (isGuest) lbEl.querySelector('[data-msg]').innerHTML = joinNote(lbScope === 'personal' ? 'These runs are only on this device.' : 'Want your name up here?');
-    list.innerHTML = rows.map((row, i) => {
-      const rank = i + 1;
-      const isMe = row.isMe || (lbMyName && row.username && row.username.toLowerCase() === lbMyName.toLowerCase());
-      const numCol = '<span style="font-family:Fredoka,sans-serif;font-weight:700;width:26px;font-size:16px;color:' +
-        (rank === 1 ? '#e0a82e' : 'var(--gc-muted)') + '">' + rank + '</span>';
-      const crown = rank === 1
-        ? '<span style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--gc-accent);display:flex;align-items:center;justify-content:center;color:var(--gc-on-accent);font-size:15px"><i class="ti ti-crown"></i></span>'
-        : '';
-      const youTag = isMe ? ' <span style="color:var(--gc-accent2);font-weight:700;font-size:12px">· that\'s you</span>' : '';
-      const main = lbScope === 'global'
-        ? numCol + crown + '<span style="flex:1;min-width:0;overflow-wrap:anywhere;font-weight:800;font-size:16px;color:var(--gc-ink)">' + escapeHtml(row.username || 'Player') + youTag + '</span>'
-        : '<span style="font-family:Fredoka,sans-serif;font-weight:700;width:26px;font-size:15px;color:var(--gc-muted)">' + rank + '</span><span style="flex:1;color:var(--gc-muted)">' + (row.date ? escapeHtml(new Date(row.date).toLocaleDateString()) : '') + '</span>';
-      const rowBg = isMe
-        ? 'background:rgba(45,200,150,.13);border:1px solid var(--gc-accent2);border-radius:12px;margin-bottom:3px'
-        : (rank === 1 ? 'background:linear-gradient(90deg,rgba(var(--gc-accent-rgb),.12),transparent);border-radius:12px;margin-bottom:3px' : 'border-bottom:1px solid var(--gc-row-line)');
-      return '<li style="display:flex;align-items:center;gap:12px;padding:13px 14px;' + rowBg + '">' +
-        main + '<span style="flex:none;font-family:Fredoka,sans-serif;font-weight:700;font-size:17px;color:' +
-        (isMe ? 'var(--gc-accent2)' : 'var(--gc-accent-ink)') + '">' + escapeHtml(board.unit(row.score)) + '</span></li>';
-    }).join('');
+    // Top three on the podium, everyone else in the list. "My runs" shows dates for names.
+    const html = rows.map((row, i) => {
+      const mine = lbScope === 'global' && (row.isMe || (lbMyName && row.username && row.username.toLowerCase() === lbMyName.toLowerCase()));
+      const who = '<span class="l-who">' + escapeHtml(lbScope === 'global' ? row.username || 'Player' : row.date ? new Date(row.date).toLocaleDateString() : '') +
+        (mine ? ' <span class="l-you">that\'s you</span>' : '') + '</span>';
+      const pts = '<span class="l-pts">' + escapeHtml(board.unit(row.score)) + '</span>';
+      const li = mine ? '<li class="me">' : '<li>';
+      return i < 3
+        ? li + (i ? '' : '<i class="ti ti-crown" style="font-size:28px;color:#ffd479"></i>') + who + pts + '<span class="l-bar">' + (i + 1) + '</span></li>'
+        : li + '<span class="l-rank">' + (i + 1) + '</span>' + who + pts + '</li>';
+    });
+    podium.innerHTML = html.slice(0, 3).join('');
+    list.innerHTML = html.slice(3).join('');
   }
   function closeLb() { if (lbEl) lbEl.style.display = 'none'; }
   function onLbClick(e) {
@@ -986,9 +1011,7 @@
     if (i < 0 && game) i = LB_BOARDS.findIndex((b) => b.slug === game);
     if (i < 0 && last) i = LB_BOARDS.findIndex((b) => b.game === last);
     selectLbBoard(i >= 0 ? i : Math.min(lbIdx, LB_BOARDS.length - 1));
-    buildLb(); renderLb(); lbEl.style.display = 'block';
-    const on = lbEl.querySelector('.lb-game[aria-pressed="true"]');
-    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    buildLb(); renderLb(); showWorld(lbEl, '.w-main,.l-list');
     GameCenter.me().then((r) => { lbMyName = (r.ok && !r.data.guest && r.data.username) || null; loadLbList(); });
   }
   global.GameCenter.openLeaderboards = openLeaderboards;

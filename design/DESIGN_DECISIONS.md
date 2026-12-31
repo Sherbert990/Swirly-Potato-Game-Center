@@ -69,24 +69,23 @@ border `#34285c`, hairline `#2a2150`, gold rank `#ffd166`.
 
 ## Surface patterns
 
-### Shared modal (Store / Leaderboards / Settings)
-- Render over the hub's blue-sky plate (`assets/background.png` in light;
-  app-dark bg in dark).
+### Store and Leaderboards: inside the game's world
+Leo picked this look on 2026-12-31. Both are full screen and share one page (`buildWorld` in
+`shared/gamecenter.js`), the same in light and dark mode.
+- The chosen game's `scene` picture fills the screen under a dark scrim; content sits on dark
+  glass panels (`rgba(16,22,44,.8)`, 20px radius). Gold (`#ffd479`) is the one accent, mint marks you.
+- Every game is a round picture in the dock along the bottom. **Nothing scrolls sideways**: the
+  dock wraps, and gets a search box past 8 games.
+- Store: a tile per thing for sale; tapping one shows it big, with its one button (Buy, Equip, or
+  how many more coins it needs). It opens on something to wear that the player doesn't have.
+- Leaderboards: the top three stand on a podium, everyone else is in the list, and your own row
+  is mint with "that's you".
+
+### Settings modal
+- Render over the hub's blue-sky plate (`assets/background.png` in light; app-dark bg in dark).
 - Panel: translucent (`rgba(255,255,255,.94)` light / `rgba(22,28,48,.94)` dark),
   1px themed border, 18px radius, `backdrop-filter: blur(4px)`, modal shadow.
-- Header: Fredoka title left; coin pill + close (`ti-x`) button right.
-- Coin pill: white/dark bg, themed border, `ti-coin` + amount, 20px radius.
-- Segmented tabs: active = filled accent, inactive = subtle filled chip + border.
-- List rows: 38–44px leading icon/art tile (11px radius), title (Nunito 800) +
-  sub (Nunito 600 muted), trailing action (coin button) or status
-  (`ti-check` + "Owned"/"Equipped" in accent-2).
-
-### Leaderboards specifics
-- `#1` row highlighted with accent gradient wash + gold crown avatar; rank
-  number in Fredoka gold.
-- "You" row highlighted in accent-2 wash with "· that's you" tag so the player's
-  own rank stands out.
-- Avatars are circles; ranks are Fredoka numerals (no `#` prefix needed visually).
+- Header: Fredoka title left; close (`ti-x`) button right.
 
 ### Game intro / shell (art-forward)
 - **Cover art is the hero** — full-bleed background image per game
