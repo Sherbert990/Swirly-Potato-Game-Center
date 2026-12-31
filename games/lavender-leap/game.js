@@ -1594,7 +1594,7 @@ const start = GameCenter.startScreen({
   slug: "lavender-leap",
   eyebrow: "Tiny chaos",
   tagline: "Leap between floating islands, grab crystals and don't fall.",
-  art: "/design/hub/lavender-scene.png",
+  art: "/design/hub/lavender-scene.jpg",
   modes: START_MODES,
   extras: document.querySelector("#startExtras"),
   onPlay: (id) => START_MODES.find((m) => m.id === id).play(),

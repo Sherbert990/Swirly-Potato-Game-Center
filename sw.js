@@ -1,18 +1,18 @@
 /* The Stickmen Hub service worker — installable + offline app shell.
  * Bump CACHE on any shell change so old caches purge. */
-const CACHE = 'stickmen-v55';
+const CACHE = 'stickmen-v56';
 const SHELL = [
   '/', '/manifest.webmanifest',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/home.js', '/shared/catalog.json',
-  '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=44', '/games/lavender-leap/styles.css',
+  '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=45', '/games/lavender-leap/styles.css',
   '/games/dont-look-down/dont_look_down.html',
   '/games/echo/index.html',
   '/games/archery-range/index.html',
   '/games/fencing-riposte/index.html',
   '/games/genesis/index.html',
   '/games/orbit-dodge/index.html',
-  '/design/hub/background.png', '/design/hub/lavender-cover.png', '/design/hub/lavender-scene.png',
-  '/design/hub/dontlookdown-cover.png', '/design/hub/dontlookdown-scene.png', '/design/hub/echo-cover.png', '/design/hub/echo-scene.jpg',
+  '/design/hub/background.png', '/design/hub/lavender-scene.jpg',
+  '/design/hub/dontlookdown-scene.jpg', '/design/hub/echo-cover.png', '/design/hub/echo-scene.jpg',
   '/design/hub/archery-cover.svg', '/design/hub/archery-scene.svg', '/design/hub/riposte-cover.svg', '/design/hub/riposte-scene.svg', '/design/hub/genesis-cover.svg', '/design/hub/genesis-scene.svg',
   '/design/hub/orbit-dodge-cover.svg', '/design/hub/orbit-dodge-scene.svg',
   '/assets/icons/icon-192.png', '/assets/icons/icon-512.png', '/assets/icons/tab-64.png',

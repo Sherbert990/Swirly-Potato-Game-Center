@@ -5,8 +5,8 @@
     {
       "slug": "lavender-leap",
       "name": "Lavender Leap of Doom",
-      "cover": "/design/hub/lavender-cover.png",
-      "scene": "/design/hub/lavender-scene.png",
+      "cover": "/design/hub/lavender-scene.jpg",
+      "scene": "/design/hub/lavender-scene.jpg",
       "demo": "/design/hub/demo/lavender-leap.mp4",
       "tag": "Parkour",
       "blurb": "A leveled parkour game with Time Trial, Freeplay and Hard Mode.",
@@ -40,8 +40,8 @@
     {
       "slug": "dont-look-down",
       "name": "Don't Look Down",
-      "cover": "/design/hub/dontlookdown-cover.png",
-      "scene": "/design/hub/dontlookdown-scene.png",
+      "cover": "/design/hub/dontlookdown-scene.jpg",
+      "scene": "/design/hub/dontlookdown-scene.jpg",
       "demo": "/design/hub/demo/dont-look-down.mp4",
       "tag": "Climb",
       "blurb": "An endless parkour game. One wrong look and it's all over.",

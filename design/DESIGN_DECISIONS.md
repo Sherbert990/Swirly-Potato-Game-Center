@@ -89,7 +89,7 @@ Leo picked this look on 2026-12-31. Both are full screen and share one page (`bu
 
 ### Game intro / shell (art-forward)
 - **Cover art is the hero** — full-bleed background image per game
-  (`assets/dontlookdown-cover.png`, `assets/lavender-cover.png`).
+  (`design/hub/dontlookdown-scene.jpg`, `design/hub/lavender-scene.jpg`).
 - Bottom scrim gradient keeps copy + buttons readable; art stays dominant.
 - Shared translucent chrome over the art: Home + Settings top-left; coin pill +
   Trophy top-right (`rgba(255,255,255,.18)` + `backdrop-filter: blur(6px)`).

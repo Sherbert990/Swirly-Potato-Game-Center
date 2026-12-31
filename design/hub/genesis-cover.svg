@@ -20,6 +20,7 @@
     </radialGradient>
     <linearGradient id="ge-ttl" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe08a"/><stop offset="100%" stop-color="#ff9b3c"/></linearGradient>
     <radialGradient id="ge-vig" cx="50%" cy="46%" r="72%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".5"/></radialGradient>
+    <clipPath id="ge-disc"><circle r="88"/></clipPath>
   </defs>
   <rect width="560" height="300" fill="url(#ge-bg)"/>
   <ellipse cx="160" cy="90" rx="220" ry="150" fill="url(#ge-neb)"/>
@@ -33,7 +34,8 @@
 
   <!-- hero terraformed planet with rings + atmosphere + moons -->
   <g transform="translate(370,166)">
-    <ellipse cx="0" cy="0" rx="150" ry="38" fill="none" stroke="#c8b3ff" stroke-width="7" opacity=".35"/>
+    <!-- far half of the ring, behind the planet -->
+    <path d="M -132 0 A 132 34 0 0 1 132 0" transform="rotate(-14)" fill="none" stroke="#9d86d8" stroke-width="8"/>
     <circle r="98" fill="url(#ge-atmo)"/>
     <circle r="88" fill="url(#ge-planet)"/>
     <!-- continents -->
@@ -44,9 +46,10 @@
     <!-- rim highlight -->
     <path d="M -62 -62 A 88 88 0 0 1 40 -78" fill="none" stroke="#e9fff4" stroke-opacity=".5" stroke-width="3"/>
     <!-- front ring arc -->
-    <path d="M -150 6 A 150 38 0 0 0 150 6" fill="none" stroke="#e7d8ff" stroke-width="4" opacity=".8"/>
+    <path d="M -132 0 A 132 34 0 0 0 132 0" transform="translate(0,7) rotate(-14)" fill="none" stroke="#0b2347" stroke-width="7" opacity=".28" clip-path="url(#ge-disc)"/>
+    <path d="M -132 0 A 132 34 0 0 0 132 0" transform="rotate(-14)" fill="none" stroke="#d9c8ff" stroke-width="8"/>
     <!-- moons -->
-    <circle cx="-128" cy="-30" r="10" fill="#cbd3ea"/><circle cx="-131" cy="-33" r="3" fill="#fff" opacity=".6"/>
+    <circle cx="-118" cy="-42" r="10" fill="#cbd3ea"/><circle cx="-121" cy="-45" r="3" fill="#fff" opacity=".6"/>
     <circle cx="120" cy="60" r="6" fill="#9fb0d6"/>
   </g>
 
