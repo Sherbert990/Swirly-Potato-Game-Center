@@ -34,7 +34,9 @@ class RegisterBody(BaseModel):
     username: str
     password: str
     avatar: Optional[str] = None  # avatarKey
-    email: Optional[str] = None   # needed when config.email_on()
+    # Both only matter when config.email_on(): everyone gives a birthday, 13 and up an email.
+    birthday: Optional[str] = None  # YYYY-MM-DD, never stored
+    email: Optional[str] = None
 
 
 class LoginBody(BaseModel):
@@ -73,7 +75,8 @@ def _validate_password(pw: str) -> None:
 def register(body: RegisterBody, response: Response, tasks: BackgroundTasks, db: OrmSession = Depends(get_db)):
     name = _validate_username(body.username)
     _validate_password(body.password)
-    email = emails.clean(body.email) if config.email_on() else None
+    # An email sent along by someone under 13 is dropped here, before anything keeps it.
+    email = emails.clean(body.email) if config.email_on() and emails.needs_email(body.birthday) else None
     key = name.lower()
     if db.query(User).filter_by(username_key=key).first():
         raise HTTPException(status_code=409, detail="Username taken")

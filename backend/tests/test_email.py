@@ -19,8 +19,8 @@ def outbox(monkeypatch):
     emails._sent.clear()
 
 
-def reg(client, u="Mailer", **extra):
-    return client.post("/api/register", json={"username": u, "password": "hunter2", **extra})
+def reg(client, u="Mailer", birthday="2000-01-01", **extra):
+    return client.post("/api/register", json={"username": u, "password": "hunter2", "birthday": birthday, **extra})
 
 
 def row(db, name="Mailer"):
@@ -42,6 +42,21 @@ def test_off_until_configured(client):
 def test_email_needed_when_on(client, outbox, bad):
     assert client.get("/api/signup-options").json() == {"email": True}
     assert reg(client, email=bad).status_code == 422 and not outbox
+
+
+@pytest.mark.parametrize("bad", [None, "", "soon", "2030-01-01", "1850-01-01", "2010-02-30"])
+def test_birthday_needed_when_on(client, outbox, bad):
+    assert reg(client, birthday=bad, email="kid@example.com").status_code == 422 and not outbox
+
+
+def test_under_13_signs_up_without_an_email(client, outbox, db_session, monkeypatch):
+    monkeypatch.setattr(emails, "_now", lambda: datetime.datetime(2026, 12, 31, 12))
+    r = reg(client, "Kid", birthday="2014-01-01", email="kid@example.com")   # 12, turns 13 tomorrow
+    assert r.status_code == 200 and r.json()["email"] is None
+    assert not outbox and db_session.query(UserEmail).count() == 0           # a sent-along email isn't kept
+    assert client.post("/api/score", json={"game": "echo", "score": 3, "coins": 1}).status_code == 200
+    assert reg(client, "Teen", birthday="2013-12-31").status_code == 422      # 13 today: email needed
+    assert reg(client, "Teen", birthday="2013-12-31", email="teen@example.com").status_code == 200
 
 
 def test_play_first_then_verify(client, outbox):

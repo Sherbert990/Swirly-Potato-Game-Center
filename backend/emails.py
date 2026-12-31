@@ -29,6 +29,20 @@ def clean(raw: Optional[str]) -> str:
     return email
 
 
+def needs_email(birthday: Optional[str]) -> bool:
+    """Whether a new player is old enough to be asked for an email. The birthday is only
+    used for this answer: it is never stored or logged."""
+    today = _now().date()
+    try:
+        born = datetime.date.fromisoformat((birthday or "").strip())
+    except ValueError:
+        born = None
+    if born is None or not (1900 <= born.year and born <= today):
+        raise HTTPException(status_code=422, detail="Enter your birthday")
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    return age >= config.EMAIL_MIN_AGE
+
+
 def _hash(user_id: int, code: str) -> str:
     return hmac.new(config.SECRET_KEY.encode(), f"{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
