@@ -136,6 +136,22 @@ class UserDaily(Base):
     streak: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+class UserEmail(Base):
+    """The address a player signed up with, and the code that proves it is theirs.
+    Only accounts made since emails were switched on have a row; older accounts don't
+    need one. Never sent to other players. A new table (not users columns), so
+    create_all adds it on deploy without an ALTER."""
+    __tablename__ = "user_emails"
+    __table_args__ = (UTF8,)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    due_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)   # verify by then, or the account waits
+    verified_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
+    code_hash: Mapped[Optional[str]] = mapped_column(String(64))
+    code_expires_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
+    code_tries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class GamePlay(Base):
     """How often, and when, a player last finished a run on a board. Scores are pruned
     to each player's best runs, so they can't answer either. A new table (not columns),

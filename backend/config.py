@@ -53,3 +53,17 @@ CLAIM_MIN_INTERVAL_SEC = 60
 # Login hardening (Phase 7): lock out brute-force after too many fails in a window.
 LOGIN_MAX_FAILS = 5
 LOGIN_WINDOW_SEC = 300
+
+# Email at sign-up. Off until both are set, so the site never asks for an address it
+# can't send a code to. Codes go out through Resend's HTTPS API (https://resend.com).
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+EMAIL_FROM = os.getenv("EMAIL_FROM", "")   # e.g. The Stickmen Hub <hello@example.com>, on a domain verified at Resend
+EMAIL_VERIFY_DAYS = 7          # play right away, verify within this long
+EMAIL_CODE_MINUTES = 60
+EMAIL_CODE_TRIES = 5           # wrong guesses before a new code is needed
+EMAIL_RESEND_SEC = 60
+EMAIL_MAX_PER_DAY = 5          # codes per address and per account, so nobody's inbox can be flooded
+
+
+def email_on() -> bool:
+    return bool(RESEND_API_KEY and EMAIL_FROM)

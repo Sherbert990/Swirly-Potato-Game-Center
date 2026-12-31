@@ -23,6 +23,13 @@ session cookies "just work" on the Railway domain over HTTPS.
 - `…/games/dont-look-down/dont_look_down.html` → sign up, climb, score saves,
   appears on the leaderboard.
 
+## Email at sign-up
+Off until both variables below are set. Then new players must give an email, can play
+right away, and have 7 days to type in the code we send. Older accounts aren't asked.
+1. Make a [Resend](https://resend.com) account, add a domain and put its DNS records in place.
+2. In Railway → Variables set `RESEND_API_KEY` and `EMAIL_FROM`
+   (`The Stickmen Hub <hello@your-domain>`).
+
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.

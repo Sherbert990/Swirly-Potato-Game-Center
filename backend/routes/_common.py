@@ -4,6 +4,7 @@ import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session as OrmSession
 
+from .. import emails
 from ..models import Avatar, UserAvatar, UserItem, Game, User, UserDaily
 
 
@@ -55,6 +56,7 @@ def me_payload(db: OrmSession, user: User) -> dict:
     bonus = touch_daily(db, user)
     data = public_user(db, user)
     data["dailyBonus"] = bonus
+    data["email"] = emails.status(db, user.id)   # only ever sent to the player themself
     return data
 
 
