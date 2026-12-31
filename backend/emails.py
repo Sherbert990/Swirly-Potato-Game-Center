@@ -61,7 +61,9 @@ def new_code(db: OrmSession, user_id: int, email: str) -> str:
     code = f"{secrets.randbelow(1_000_000):06d}"
     row = db.get(UserEmail, user_id)
     if row is None:
-        row = UserEmail(user_id=user_id, due_at=_now() + datetime.timedelta(days=config.EMAIL_VERIFY_DAYS))
+        # Whole seconds: MySQL rounds fractions up, which would show an eighth day.
+        due = _now().replace(microsecond=0) + datetime.timedelta(days=config.EMAIL_VERIFY_DAYS)
+        row = UserEmail(user_id=user_id, due_at=due)
         db.add(row)
     row.email = email
     row.code_hash = _hash(user_id, code)

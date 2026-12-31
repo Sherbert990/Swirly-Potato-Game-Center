@@ -57,6 +57,13 @@ def test_play_first_then_verify(client, outbox):
     assert client.post("/api/email/send", json={}).status_code == 409
 
 
+def test_seven_days_even_late_in_a_second(client, outbox, db_session, monkeypatch):
+    now = datetime.datetime(2026, 12, 31, 12, 0, 0, 900000)   # MySQL would round this up a second
+    monkeypatch.setattr(emails, "_now", lambda: now)
+    assert reg(client, email="kid@example.com").json()["email"]["daysLeft"] == 7
+    assert row(db_session).due_at == datetime.datetime(2027, 1, 7, 12, 0, 0)
+
+
 def test_locked_after_the_deadline_until_verified(client, outbox, db_session):
     reg(client, email="kid@example.com")
     expire(db_session)
