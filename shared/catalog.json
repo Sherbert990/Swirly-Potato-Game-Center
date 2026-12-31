@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "Single source of truth for every game. The backend (backend/seed.py) seeds Games/Avatars/StoreItems/ITEM_GAME from this; the SDK (shared/gamecenter.js) builds the Store catalog, tab order and leaderboard boards from it; the hub renders its cards from it. Adding a game = one entry here (+ the game files). Item/skin/upgrade `key`s must be globally unique. Leaderboard `unit` is a template: {n} = the score, {s} = 's' unless n===1. `theme` colours the Store, Leaderboards and Home/Settings buttons on that game's page: `accent` (buttons, borders, highlights), `onAccent` (text on accent, 4.5:1 or better), `ink` (accent-coloured text on light panels, 4.5:1 on white or better); scripts/check_catalog.py enforces both.",
+  "_comment": "Single source of truth for every game. The backend (backend/seed.py) seeds Games/Avatars/StoreItems/ITEM_GAME from this; the SDK (shared/gamecenter.js) builds the Store catalog, tab order and leaderboard boards from it; the hub renders its cards from it. Adding a game = one entry here (+ the game files). Item/skin/upgrade `key`s must be globally unique. Leaderboard `unit` is a template: {n} = the score, {s} = 's' unless n===1. `theme` colours the start screen, Settings and Home/Settings buttons on that game's page (the Store and Leaderboards sit on the game's `scene` picture instead): `accent` (buttons, borders, highlights), `onAccent` (text on accent, 4.5:1 or better), `ink` (accent-coloured text on light panels, 4.5:1 on white or better); scripts/check_catalog.py enforces both. Items and upgrades have an `icon` for the Store: a Tabler icon name without `ti-`.",
   "games": [
     {
       "slug": "lavender-leap",
@@ -21,9 +21,9 @@
         { "board": "lavender-leap", "label": "Lavender · Freeplay", "unit": "{n} pts" }
       ],
       "items": [
-        { "key": "extra_life", "name": "Extra Life", "desc": "Survive a fall in Hard Mode", "price": 15, "type": "extra_life" },
-        { "key": "boost", "name": "+30s Time Boost", "desc": "Adds 30s to your next Time Trial", "price": 15, "type": "boost" },
-        { "key": "double_jump", "name": "Double Jump Pack", "desc": "10 mid-air jumps · works in any mode", "price": 60, "type": "double_jump" }
+        { "key": "extra_life", "icon": "heart", "name": "Extra Life", "desc": "Survive a fall in Hard Mode", "price": 15, "type": "extra_life" },
+        { "key": "boost", "icon": "clock-plus", "name": "+30s Time Boost", "desc": "Adds 30s to your next Time Trial", "price": 15, "type": "boost" },
+        { "key": "double_jump", "icon": "chevrons-up", "name": "Double Jump Pack", "desc": "10 mid-air jumps · works in any mode", "price": 60, "type": "double_jump" }
       ],
       "avatars": [
         { "key": "ll-cyber-ninja", "name": "Cyber Ninja", "price": 0 },
@@ -55,11 +55,11 @@
         { "board": "dont-look-down-moving", "name": "Don't Look Down · Shifting", "label": "DLD · Shifting", "unit": "{n} m" }
       ],
       "items": [
-        { "key": "revive", "name": "Revive", "desc": "Get back up after a fall", "price": 25, "type": "revive" },
-        { "key": "headstart", "name": "Head Start", "desc": "Begin a run +50m up", "price": 15, "type": "headstart" },
-        { "key": "rocket_booster", "name": "Rocket Booster", "desc": "Begin a run +100m up", "price": 20, "type": "rocket_booster" },
-        { "key": "doubler", "name": "Star Doubler", "desc": "2× stars for one run", "price": 20, "type": "doubler" },
-        { "key": "dld_triple_jump", "name": "Triple Jump", "desc": "A third jump in mid-air, every run, every mode", "price": 500, "permanent": true, "type": "dld_upgrade" }
+        { "key": "revive", "icon": "heart", "name": "Revive", "desc": "Get back up after a fall", "price": 25, "type": "revive" },
+        { "key": "headstart", "icon": "arrow-big-up-lines", "name": "Head Start", "desc": "Begin a run +50m up", "price": 15, "type": "headstart" },
+        { "key": "rocket_booster", "icon": "rocket", "name": "Rocket Booster", "desc": "Begin a run +100m up", "price": 20, "type": "rocket_booster" },
+        { "key": "doubler", "icon": "stars", "name": "Star Doubler", "desc": "2× stars for one run", "price": 20, "type": "doubler" },
+        { "key": "dld_triple_jump", "icon": "chevrons-up", "name": "Triple Jump", "desc": "A third jump in mid-air, every run, every mode", "price": 500, "permanent": true, "type": "dld_upgrade" }
       ],
       "avatars": [
         { "key": "dld-aqua", "name": "Aqua", "price": 0 },
@@ -95,10 +95,10 @@
         { "board": "echo-coins", "name": "Echo · Coin Rush", "label": "Echo · Coin Rush", "unit": "{n} coin{s}", "maxScore": 100000 }
       ],
       "items": [
-        { "key": "echo_big_waves", "name": "Bigger Waves", "desc": "Your pulses travel much farther through the cave", "price": 40, "permanent": true, "type": "echo_powerup" },
-        { "key": "echo_fast", "name": "Faster Light", "desc": "Glide through the cave noticeably faster", "price": 80, "permanent": true, "type": "echo_powerup" },
-        { "key": "echo_rapid", "name": "Rapid Pulse", "desc": "Less time between auto pulses (Auto mode)", "price": 60, "permanent": true, "type": "echo_powerup" },
-        { "key": "echo_phase", "name": "Wall Pass", "desc": "Press E to slip through walls for 2s (long cooldown)", "price": 200, "permanent": true, "type": "echo_powerup" }
+        { "key": "echo_big_waves", "icon": "wave-sine", "name": "Bigger Waves", "desc": "Your pulses travel much farther through the cave", "price": 40, "permanent": true, "type": "echo_powerup" },
+        { "key": "echo_fast", "icon": "bolt", "name": "Faster Light", "desc": "Glide through the cave noticeably faster", "price": 80, "permanent": true, "type": "echo_powerup" },
+        { "key": "echo_rapid", "icon": "activity", "name": "Rapid Pulse", "desc": "Less time between auto pulses (Auto mode)", "price": 60, "permanent": true, "type": "echo_powerup" },
+        { "key": "echo_phase", "icon": "wall", "name": "Wall Pass", "desc": "Press E to slip through walls for 2s (long cooldown)", "price": 200, "permanent": true, "type": "echo_powerup" }
       ],
       "skinGroups": [
         {
@@ -133,12 +133,12 @@
         { "board": "archery-range-streak", "name": "Archery Range · Bullseye Streak", "label": "Archery · Streak", "unit": "{n} in a row", "maxScore": 100000 }
       ],
       "items": [
-        { "key": "arch_golden_arrow", "name": "Golden Arrow", "desc": "Your next arrow scores double", "price": 18, "type": "archery_power" },
-        { "key": "arch_slow_time", "name": "Slow Time", "desc": "A longer steady window for one clean shot", "price": 24, "type": "archery_power" },
-        { "key": "arch_wind_block", "name": "Wind Blocker", "desc": "Kills the wind for a whole round", "price": 26, "type": "archery_power" },
-        { "key": "arch_steady_hand", "name": "Steady Hand", "desc": "Stops your breathing sway for a round", "price": 32, "type": "archery_power" },
-        { "key": "arch_magnet", "name": "Bullseye Magnet", "desc": "Your next arrow is pulled toward the gold", "price": 34, "type": "archery_power" },
-        { "key": "arch_wide_target", "name": "Wide Target", "desc": "Grows the target for a whole round", "price": 38, "type": "archery_power" }
+        { "key": "arch_golden_arrow", "icon": "arrow-up-right", "name": "Golden Arrow", "desc": "Your next arrow scores double", "price": 18, "type": "archery_power" },
+        { "key": "arch_slow_time", "icon": "clock", "name": "Slow Time", "desc": "A longer steady window for one clean shot", "price": 24, "type": "archery_power" },
+        { "key": "arch_wind_block", "icon": "wind", "name": "Wind Blocker", "desc": "Kills the wind for a whole round", "price": 26, "type": "archery_power" },
+        { "key": "arch_steady_hand", "icon": "hand-stop", "name": "Steady Hand", "desc": "Stops your breathing sway for a round", "price": 32, "type": "archery_power" },
+        { "key": "arch_magnet", "icon": "magnet", "name": "Bullseye Magnet", "desc": "Your next arrow is pulled toward the gold", "price": 34, "type": "archery_power" },
+        { "key": "arch_wide_target", "icon": "target", "name": "Wide Target", "desc": "Grows the target for a whole round", "price": 38, "type": "archery_power" }
       ],
       "skinGroups": [
         {
@@ -171,7 +171,7 @@
         { "board": "fencing-riposte", "label": "Riposte", "unit": "{n} rally", "maxScore": 5000 }
       ],
       "items": [
-        { "key": "rip_retry", "name": "Retry", "desc": "Replay a flubbed pattern instead of losing the point", "price": 5, "type": "riposte_power" }
+        { "key": "rip_retry", "icon": "refresh", "name": "Retry", "desc": "Replay a flubbed pattern instead of losing the point", "price": 5, "type": "riposte_power" }
       ],
       "skinGroups": [
         {
@@ -218,12 +218,12 @@
         { "key": "gen_ring", "name": "Planetary Ring", "desc": "A luminous ring to adorn one planet (bought in-game)", "price": 6, "type": "genesis_ring", "hidden": true }
       ],
       "upgrades": [
-        { "name": "Twin Tap", "desc": "More energy per tap", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_tap1", "price": 10 }, { "key": "gen_tap2", "price": 25 }, { "key": "gen_tap3", "price": 55 }] },
-        { "name": "Auto-Collector", "desc": "Passive energy per second", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_auto1", "price": 15 }, { "key": "gen_auto2", "price": 35 }, { "key": "gen_auto3", "price": 75 }] },
-        { "name": "Efficient Builders", "desc": "Structures cost less energy", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_build1", "price": 15 }, { "key": "gen_build2", "price": 30 }, { "key": "gen_build3", "price": 55 }, { "key": "gen_build4", "price": 90 }] },
-        { "name": "Terraform Accelerator", "desc": "Terraform speed boost", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_accel1", "price": 20 }, { "key": "gen_accel2", "price": 40 }, { "key": "gen_accel3", "price": 70 }, { "key": "gen_accel4", "price": 110 }] },
-        { "name": "Kickstart Reserves", "desc": "Start each world with more energy", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_kick1", "price": 10 }, { "key": "gen_kick2", "price": 25 }, { "key": "gen_kick3", "price": 55 }] },
-        { "name": "Star Space", "desc": "Unlock room for another solar system", "itemType": "genesis_space", "levels": [{ "key": "gen_space3", "price": 40 }, { "key": "gen_space4", "price": 75 }, { "key": "gen_space5", "price": 130 }, { "key": "gen_space6", "price": 200 }] }
+        { "name": "Twin Tap", "icon": "hand-click", "desc": "More energy per tap", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_tap1", "price": 10 }, { "key": "gen_tap2", "price": 25 }, { "key": "gen_tap3", "price": 55 }] },
+        { "name": "Auto-Collector", "icon": "cpu", "desc": "Passive energy per second", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_auto1", "price": 15 }, { "key": "gen_auto2", "price": 35 }, { "key": "gen_auto3", "price": 75 }] },
+        { "name": "Efficient Builders", "icon": "building", "desc": "Structures cost less energy", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_build1", "price": 15 }, { "key": "gen_build2", "price": 30 }, { "key": "gen_build3", "price": 55 }, { "key": "gen_build4", "price": 90 }] },
+        { "name": "Terraform Accelerator", "icon": "world", "desc": "Terraform speed boost", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_accel1", "price": 20 }, { "key": "gen_accel2", "price": 40 }, { "key": "gen_accel3", "price": 70 }, { "key": "gen_accel4", "price": 110 }] },
+        { "name": "Kickstart Reserves", "icon": "battery-charging", "desc": "Start each world with more energy", "itemType": "genesis_upgrade", "levels": [{ "key": "gen_kick1", "price": 10 }, { "key": "gen_kick2", "price": 25 }, { "key": "gen_kick3", "price": 55 }] },
+        { "name": "Star Space", "icon": "planet", "desc": "Unlock room for another solar system", "itemType": "genesis_space", "levels": [{ "key": "gen_space3", "price": 40 }, { "key": "gen_space4", "price": 75 }, { "key": "gen_space5", "price": 130 }, { "key": "gen_space6", "price": 200 }] }
       ]
     },
     {
@@ -243,10 +243,10 @@
         { "board": "orbit-dodge-infinity", "name": "Orbit Dodge · Infinity", "label": "Orbit · Infinity", "unit": "{n}s", "maxScore": 100000 }
       ],
       "items": [
-        { "key": "orbit_revive", "name": "Revive", "desc": "Get back up mid-run in Infinity — the clock keeps going", "price": 15, "type": "orbit_power" },
-        { "key": "orbit_shield", "name": "Shield", "desc": "Start every run with a one-hit shield", "price": 40, "type": "orbit_power", "permanent": true },
-        { "key": "orbit_steady", "name": "Steady Hand", "desc": "Every gap is a little wider — more room to thread", "price": 55, "type": "orbit_power", "permanent": true },
-        { "key": "orbit_slowstart", "name": "Slow Start", "desc": "Rings crawl for the first 5 seconds of each run", "price": 60, "type": "orbit_power", "permanent": true }
+        { "key": "orbit_revive", "icon": "heart", "name": "Revive", "desc": "Get back up mid-run in Infinity — the clock keeps going", "price": 15, "type": "orbit_power" },
+        { "key": "orbit_shield", "icon": "shield", "name": "Shield", "desc": "Start every run with a one-hit shield", "price": 40, "type": "orbit_power", "permanent": true },
+        { "key": "orbit_steady", "icon": "hand-stop", "name": "Steady Hand", "desc": "Every gap is a little wider — more room to thread", "price": 55, "type": "orbit_power", "permanent": true },
+        { "key": "orbit_slowstart", "icon": "hourglass", "name": "Slow Start", "desc": "Rings crawl for the first 5 seconds of each run", "price": 60, "type": "orbit_power", "permanent": true }
       ],
       "skinGroups": [
         {

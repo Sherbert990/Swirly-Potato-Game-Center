@@ -45,6 +45,11 @@ async function boot(user, setup) {
   return window;
 }
 
+// The Store shows a tile per thing for sale; picking one puts it in the big preview with its button.
+const pickTile = (w, title) => {
+  [...w.document.querySelectorAll('#gc-store [data-pick]')].find((b) => b.textContent.includes(title)).click();
+  return w.document.querySelector('#gc-store [data-look-act] button');
+};
 const USER = { username: 'Zoe', coins: 100, items: { 'a-blue': 1 }, ownedAvatars: [] };  // owns Blue
 
 describe('Store overlay is built from the manifest', () => {
@@ -58,18 +63,43 @@ describe('Store overlay is built from the manifest', () => {
   test('game-a renders items + local skin choices with buy/equip controls', async () => {
     const w = await boot(USER);
     await w.GameCenter.openStore('game-a');
-    const body = w.document.querySelector('#gc-store [data-body]');
-    assert.ok(body.querySelector('[data-item="a_item"]'), 'item buy button');
-    assert.ok(body.querySelector('[data-litem="a-green"]'), 'unowned skin buy button');
-    assert.ok(body.querySelector('[data-lequip]'), 'owned skin equip button');
+    assert.equal(pickTile(w, 'Item A').getAttribute('data-item'), 'a_item', 'item buy button');
+    assert.equal(pickTile(w, 'Green').getAttribute('data-litem'), 'a-green', 'unowned skin buy button');
+    assert.ok(pickTile(w, 'Blue').hasAttribute('data-lequip'), 'owned skin equip button');
+    assert.equal(pickTile(w, 'Red'), null, 'nothing to press for what is already worn');
+    pickTile(w, 'Blue').click();
+    assert.equal(w.GameCenter.getPref('aColor'), 'blue');
+    assert.match(w.document.querySelector('#gc-store [data-look-act]').textContent, /Equipped/);
+  });
+
+  test('the big preview opens on something new to wear, and buying keeps it there', async () => {
+    const w = await boot(USER);
+    await w.GameCenter.openStore('game-a');
+    const name = () => w.document.querySelector('#gc-store [data-look-name]').textContent;
+    assert.equal(name(), 'Green');
+    const bought = [];
+    w.GameCenter.buy = async (kind, key) => { bought.push(key); return { ok: true, data: { ...USER, coins: 75, items: { 'a-blue': 1, 'a-green': 1 } } }; };
+    w.document.querySelector('#gc-store [data-look-act] button').click();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(bought, ['a-green']);
+    assert.equal(name(), 'Green');
+    assert.equal(w.document.querySelector('#gc-store [data-look-act] button').textContent, 'Equip');
+    assert.match(w.document.querySelector('#gc-store [data-coins]').textContent, /75/);
+  });
+
+  test('too few coins: the button says how many more are needed', async () => {
+    const w = await boot({ ...USER, coins: 4 });
+    await w.GameCenter.openStore('game-a');
+    const b = pickTile(w, 'Item A');
+    assert.equal(b.disabled, true); assert.match(b.textContent, /Need 6 more/);
   });
 
   test('game-b shows upgrades, hides hidden items, and omits the empty Power-ups header', async () => {
     const w = await boot(USER);
     await w.GameCenter.openStore('game-b');
     const body = w.document.querySelector('#gc-store [data-body]');
-    assert.ok(body.querySelector('[data-item="b_up1"]'), 'first upgrade level buyable');
-    assert.equal(body.querySelector('[data-item="b_hidden"]'), null, 'hidden item not shown');
+    assert.equal(pickTile(w, 'Boost').getAttribute('data-item'), 'b_up1', 'first upgrade level buyable');
+    assert.doesNotMatch(body.textContent, /Hidden/, 'hidden item not shown');
     assert.doesNotMatch(body.innerHTML, /Power-ups/, 'no empty Power-ups header when no visible items');
   });
 });
@@ -96,7 +126,7 @@ describe('GameCenter.game(slug)', () => {
   });
 });
 
-// Many games (well past the old ~8 limit): the store's picker must scroll + search, and
+// Many games (well past the old ~8 limit): the pickers must wrap + search, and
 // leaderboards group boards under a game picker with per-game mode sub-tabs.
 function bigManifest(n) {
   const games = [];
@@ -133,13 +163,12 @@ const typeSearch = (w, root, q) => {
 };
 
 describe('pickers scale past ~8 games', () => {
-  test('store: few games -> no search box; tabs never squeeze (flex:none, scrollable row)', async () => {
+  test('store: few games -> no search box, and every game has a name', async () => {
     const w = await boot(USER);
     await w.GameCenter.openStore('game-a');
     const root = w.document.querySelector('#gc-store [data-tabs]');
     assert.equal(root.querySelector('[data-gsearch-wrap]').style.display, 'none');
-    assert.equal(root.querySelector('[data-grow]').style.overflowX, 'auto');
-    root.querySelectorAll('[data-tab]').forEach((b) => assert.equal(b.style.flex, '0 0 auto'));
+    assert.deepEqual([...root.querySelectorAll('[data-tab]')].map((b) => b.getAttribute('aria-label')), ['Game A', 'Game B']);
   });
 
   test('store: 20 games -> search filters tabs, Enter picks the first match', async () => {
@@ -158,14 +187,14 @@ describe('pickers scale past ~8 games', () => {
     assert.match(root.querySelector('[data-grow]').textContent, /No games match/);
   });
 
-  test('leaderboards: full screen, no sideways scrolling, and search still filters', async () => {
+  test('full screen, no sideways scrolling, and search still filters', async () => {
     const w = await bootWith(bigManifest(20), USER);
     await w.GameCenter.openLeaderboards();
     const lb = w.document.getElementById('gc-lb'), games = lb.querySelector('[data-lbgames]');
-    const css = lb.querySelector('style').textContent;
-    assert.doesNotMatch(lb.innerHTML, /max-width:\d+px;margin|overflow-x:\s*auto|white-space:\s*nowrap/);
-    assert.match(css, /#gc-lb\{position:fixed;inset:0/);
-    lb.querySelector('.lb-main').click();                      // empty space is part of the page now
+    const css = w.document.getElementById('gc-world-css').textContent;
+    assert.doesNotMatch(css, /overflow-x:\s*auto|white-space:\s*nowrap/);
+    assert.match(css, /:is\(#gc-lb,#gc-store\)\{position:fixed;inset:0/);
+    lb.querySelector('.w-main').click();                      // empty space is part of the page now
     assert.equal(lb.style.display, 'block');
     typeSearch(w, games, '17');
     assert.equal(games.querySelectorAll('[data-lbgame]').length, 1);
@@ -182,7 +211,20 @@ describe('pickers scale past ~8 games', () => {
     w.document.querySelector('[data-lbgame="g2"]').click();
     waiting.g2('Second'); waiting.g1('First');
     await new Promise((r) => setTimeout(r, 5));
-    assert.match(w.document.querySelector('#gc-lb [data-list]').textContent, /Second/);
+    assert.match(w.document.querySelector('#gc-lb [data-podium]').textContent, /Second/);
+  });
+
+  test('leaderboards: top three on the podium, the rest in the list, you marked in both', async () => {
+    const w = await bootWith(bigManifest(3), USER);
+    const names = ['Ana', 'Zoe', 'Mo', 'Pip', 'Kit'];
+    w.GameCenter.leaderboard = async () => ({ ok: true, data: names.map((username, i) => ({ username, score: 9 - i })) });
+    const lb = () => w.document.getElementById('gc-lb');
+    await w.GameCenter.openLeaderboards('g1'); await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual([...lb().querySelectorAll('[data-podium] .l-bar')].map((b) => b.textContent), ['1', '2', '3']);
+    assert.match(lb().querySelector('[data-podium] .me').textContent, /Zoe that's you/);
+    assert.deepEqual([...lb().querySelectorAll('[data-list] .l-rank')].map((b) => b.textContent), ['4', '5']);
+    names[4] = 'zoe'; names[1] = 'Bo'; lb().querySelector('[data-lbgame="g2"]').click(); await new Promise((r) => setTimeout(r, 5));
+    assert.match(lb().querySelector('[data-list] .me').textContent, /that's you/);
   });
 
   test('leaderboards: one chip per game, mode sub-tabs only for multi-board games', async () => {
