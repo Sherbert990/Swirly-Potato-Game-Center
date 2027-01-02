@@ -4,7 +4,7 @@ Deferred work from the CEO plan review (2026-06-20). Critical-path tasks live in
 [DESIGN.md](DESIGN.md) §11. This file is post-first-ship and nice-to-have work.
 
 ## Accepted expansions (build AFTER first ship — DESIGN.md Phase 7)
-- [ ] **Share / invite links** (P2) — deployed URL + "share to play" link; later friend-codes for a friends leaderboard. Serves the "distribute to friends" goal. Needs deploy + accounts (Phases 1–3).
+- [x] **Share / invite links** (P2) — DONE 2026-12-31: invite links with coins and a starter pack; friend-codes for a friends leaderboard still open. Original note: — deployed URL + "share to play" link; later friend-codes for a friends leaderboard. Serves the "distribute to friends" goal. Needs deploy + accounts (Phases 1–3).
 - [ ] **Daily streak + login bonus** (P3) — consecutive-day play → bonus coins + streak counter on the hub. Retention. Cheap once the wallet exists.
 - [ ] **Achievements engine in the SDK** (P3) — per-game milestones defined via the SDK so every future game gets them free. The real platform bet. Needs the SDK (Phase 4).
 - [ ] **Login hardening** (P2) — rate-limit login attempts + "remember me" longer sessions. Pairs with Phase 1 auth.

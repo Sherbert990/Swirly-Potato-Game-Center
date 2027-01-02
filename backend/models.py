@@ -164,3 +164,24 @@ class GamePlay(Base):
     # MySQL's plain DATETIME keeps whole seconds; keep fractions so quick plays stay in order.
     last_played_at: Mapped[datetime.datetime] = mapped_column(
         DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql"), nullable=False)
+
+
+class InviteCode(Base):
+    """The code in a player's invite link. Made the first time they open Invite."""
+    __tablename__ = "invite_codes"
+    __table_args__ = (UTF8,)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    code: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+
+
+class Invite(Base):
+    """A new player who signed up from a friend's link. Keyed by the new player, so an
+    account can only ever count once."""
+    __tablename__ = "invites"
+    __table_args__ = (UTF8,)
+    friend_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    inviter_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    coins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)   # paid to the inviter
+    paid_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)     # None while the friend still has to confirm
+    seen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # has the inviter been told
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)
