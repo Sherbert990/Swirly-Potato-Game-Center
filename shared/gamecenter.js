@@ -93,17 +93,21 @@
     try { const r = JSON.parse(stored(RUNS_KEY)); return Array.isArray(r) ? r.filter((x) => x && x.game && x.score >= 0) : []; }
     catch (e) { return []; }
   }
-  function recordGuestRun(game, score) {
-    const runs = guestRuns(), run = { id: runs.reduce((m, r) => Math.max(m, r.id || 0), 0) + 1, game: String(game), score: Math.max(0, Math.floor(+score || 0)), at: Date.now() };
+  function addRun(runs, game, score) {
+    const run = { id: runs.reduce((m, r) => Math.max(m, r.id || 0), 0) + 1, game: String(game), score: Math.max(0, Math.floor(+score || 0)), at: Date.now() };
     runs.push(run);
     while (runs.length > MAX_GUEST_RUNS) {      // drop the oldest run that is nobody's best
       const i = runs.findIndex((r) => runs.some((o) => o !== r && o.game === r.game && o.score >= r.score));
       runs.splice(Math.max(0, i), 1);
     }
+    return run;
+  }
+  function recordGuestRun(game, score) {
+    const runs = guestRuns(), run = addRun(runs, game, score);
     store(RUNS_KEY, JSON.stringify(runs));
     return run;
   }
-  const personalRows = (game) => guestRuns().filter((r) => r.game === game).sort((a, b) => b.score - a.score || a.id - b.id).slice(0, 20)
+  const personalRows = (game, runs) => (runs || guestRuns()).filter((r) => r.game === game).sort((a, b) => b.score - a.score || a.id - b.id).slice(0, 20)
     .map((r) => ({ id: r.id, score: r.score, coins: 0, date: new Date(r.at).toISOString() }));
   async function guestUser() {
     const m = await loadCatalog();
@@ -149,6 +153,71 @@
     if (p === '/api/achievements') return no('Create an account to earn achievements.');
     return null;
   }
+
+  // ===== Signed in, but without a connection =====
+  // The last /api/me is kept on the device, so a player with an account can go on playing.
+  // Scores wait here under their name and go to /api/claim once the server answers again.
+  // Like a guest's scores they come from the device, so they never earn coins.
+  const ME_KEY = 'gc:me', HOME_KEY = 'gc:home', AWAY_KEY = 'gc:away';
+  function saved(key) { try { const v = JSON.parse(stored(key)); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } }
+  function remember(user) {                      // null: signed out
+    const keep = user && user.username && !(user.email && user.email.locked);
+    store(ME_KEY, keep ? JSON.stringify(Object.assign({}, user, { email: null, starterPack: undefined })) : null);
+    if (!keep) store(HOME_KEY, null);
+  }
+  const awayRuns = (name) => { const all = saved(AWAY_KEY) || {}; return Object.prototype.hasOwnProperty.call(all, name) && Array.isArray(all[name]) ? all[name] : []; };
+  function setAwayRuns(name, runs) {
+    const all = Object.entries(saved(AWAY_KEY) || {}).filter(([n]) => n !== name);
+    if (runs.length) all.push([name, runs]);
+    store(AWAY_KEY, all.length ? JSON.stringify(Object.fromEntries(all)) : null);
+  }
+  function recordAwayRun(name, game, score) {
+    const runs = awayRuns(name), run = addRun(runs, game, score);
+    setAwayRuns(name, runs);
+    return run;
+  }
+  function awayAnswer(path, body) {
+    const me = saved(ME_KEY), ok = (data) => ({ ok: true, status: 200, data, error: null }), p = path.split('?')[0];
+    if (!me) return null;
+    if (p === '/api/me') return ok(Object.assign(me, { offline: true, dailyBonus: 0 }));
+    if (p === '/api/home') return saved(HOME_KEY) && ok(saved(HOME_KEY));
+    if (p === '/api/leaderboard/personal') return ok(personalRows(new URLSearchParams(path.split('?')[1]).get('game'), awayRuns(me.username)));
+    if (p === '/api/score') {
+      const run = recordAwayRun(me.username, body.game, body.score);
+      awayNote();
+      return ok({ wallet: me, scores: personalRows(run.game, awayRuns(me.username)), currentId: run.id, unlocked: [] });
+    }
+    return null;
+  }
+  let awayNoted = false;
+  function awayNote() {                          // once per page
+    if (awayNoted) return; awayNoted = true;
+    const n = document.createElement('div');
+    n.setAttribute('role', 'status'); n.id = 'gc-away';
+    n.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:99997;box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:12px 18px;border-radius:14px;background:var(--gc-panel);color:var(--gc-ink);border:1px solid var(--gc-line);box-shadow:var(--gc-shadow);font:700 15px/1.4 Nunito,system-ui,sans-serif;text-align:center;pointer-events:none';
+    n.textContent = 'You\u2019re offline. Your score is saved, but coins need the internet.';
+    document.body.appendChild(n); setTimeout(() => n.remove(), 6000);
+  }
+  let sending = false;
+  async function sendAwayRuns(name) {
+    const runs = awayRuns(name);
+    if (!runs.length || sending) return;
+    sending = true;
+    const r = await send('/api/claim', 'POST', { runs: runs.map((x) => ({ game: x.game, score: x.score, at: x.at })) });
+    sending = false;
+    if (!r.ok) return;                           // still here; the next page tries again
+    const sent = runs.map((x) => x.id + ':' + x.at);
+    setAwayRuns(name, awayRuns(name).filter((x) => sent.indexOf(x.id + ':' + x.at) < 0));
+  }
+  function seenMe(user) {
+    const before = saved(ME_KEY);                // still the same session, so another name is a new name
+    if (before && before.username !== user.username && awayRuns(before.username).length) {
+      setAwayRuns(user.username, awayRuns(user.username).concat(awayRuns(before.username)).slice(-MAX_GUEST_RUNS)); setAwayRuns(before.username, []);
+    }
+    remember(user);
+    if (!(user.email && user.email.locked)) sendAwayRuns(user.username);
+  }
+
   const AUTH_CALLS = ['/api/login', '/api/register', '/api/logout', '/api/claim', '/api/account/delete', '/api/password/reset'];
   function setGuest(on) {
     isGuest = on;
@@ -172,9 +241,12 @@
       if (a) return a;
     }
     const r = await send(path, method, body);
+    if (AUTH_CALLS.indexOf(p) >= 0 && p !== '/api/claim' && (r.ok || (APP && p === '/api/logout'))) remember(r.data.username && p !== '/api/account/delete' ? r.data : null);
     if (AUTH_CALLS.indexOf(p) >= 0) { if (r.ok && p !== '/api/claim') { visit.set('gc:guest:chosen', null); if (p !== '/api/logout' && p !== '/api/account/delete') setGuest(false); } return r; }
     if (r.ok) {
-      if (p === '/api/me') setGuest(false);
+      if (p === '/api/me') { setGuest(false); seenMe(r.data); }
+      if (p === '/api/home') store(HOME_KEY, JSON.stringify(r.data));
+      if (p === '/api/score' && r.data.wallet && r.data.wallet.username && saved(ME_KEY)) remember(Object.assign(saved(ME_KEY), r.data.wallet));
       if (p === '/api/me' && r.data.email && r.data.email.locked && location.pathname.indexOf('/games/') === 0) {
         location.replace('/');                   // the hub asks for the code
         return new Promise(() => {});
@@ -184,7 +256,7 @@
     // 401: no account, or its session ran out (then this run waits here for the next sign-in).
     // No connection: carry on as a guest only if that is what this device was already.
     if (r.status === 401 || (r.status === 0 && stored(FLAG_KEY))) {
-      setGuest(true);
+      setGuest(true); remember(null);
       if (p === '/api/me' && !choseGuest() && location.pathname.indexOf('/games/') === 0) {
         visit.set('gc:next', location.pathname + location.hash);
         location.replace('/');
@@ -192,6 +264,7 @@
       }
       return (await guestAnswer(path, body)) || r;
     }
+    if (r.status === 0) return awayAnswer(path, body) || r;
     return r;
   }
   // Signing up or in from anywhere happens on the hub's own form.
@@ -214,6 +287,7 @@
   // isn't kept per account (Echo, Archery Range, Orbit Dodge) belongs to the device and stays.
   function forgetSaves(name) {
     const mine = 'gc:pref:' + name + ':';
+    setAwayRuns(name, []);
     try { Object.keys(localStorage).forEach((k) => { if (k.indexOf(mine) === 0 || k === 'genesis_save_' + name) localStorage.removeItem(k); }); } catch (e) {}
     try {
       const t = JSON.parse(localStorage.getItem('llod_timetrial'));   // Lavender Leap: {username: runs}
@@ -306,6 +380,8 @@
       request('/api/score', 'POST', { game, score, coins }),
     // For pagehide: the page is going, so nobody hears the answer.
     submitOnLeave: (game, score, coins) => {
+      const me = navigator.onLine === false && saved(ME_KEY);
+      if (me) { recordAwayRun(me.username, game, score); return true; }
       const body = JSON.stringify({ game, score, coins });
       if (!APP) return navigator.sendBeacon('/api/score', new Blob([body], { type: 'application/json' }));
       fetch(SERVER + '/api/score', { method: 'POST', credentials: 'omit', keepalive: true, headers: headers(true), body }).catch(() => {});
