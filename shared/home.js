@@ -135,7 +135,7 @@
     return `<div class="big ff">Lv ${l.level}</div><div class="grow">
       <div>${l.xp} / ${l.need} XP to Level ${l.level + 1}</div>
       <div class="meter" role="progressbar" aria-label="Progress to Level ${l.level + 1}" aria-valuemin="0" aria-valuemax="${l.need}" aria-valuenow="${l.xp}"><i style="width:${Math.round(100 * l.xp / l.need)}%"></i></div>
-      <div class="sub">${guest ? '<button type="button" class="again ff press" data-gc-join>Create an account</button> to keep your level' : icon('flame') + ' ' + (streak > 0 ? `${streak}-day streak · come back tomorrow to keep it` : 'Play every day to start a streak')}</div></div>`;
+      <div class="sub">${guest ? 'Sign up to keep your level<button type="button" class="again ff press" data-gc-join>Create an account</button>' : icon('flame') + ' ' + (streak > 0 ? `${streak}-day streak<br>Come back tomorrow to keep it` : 'Play every day to start a streak')}</div></div>`;
   }
   const problemHtml = (title, text) => `<div class="problem"><h3 class="ff">${title}</h3><p>${text}</p><button type="button" class="again ff press">Try again</button></div>`;
 
