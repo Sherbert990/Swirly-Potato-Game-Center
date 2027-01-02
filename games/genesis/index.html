@@ -33,6 +33,8 @@
   button{font-family:var(--display);cursor:pointer;}
 
   header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;}
+  /* Home and Settings float in the top left corner; until the margins are wide enough, stay beside them. */
+  @media (max-width:1380px){header.top{padding-left:86px;min-height:68px}header.top .who{flex-wrap:wrap}}
   .brand{display:flex;align-items:baseline;gap:14px;}
   .brand h1{font-weight:700;letter-spacing:0.22em;font-size:clamp(18px,3vw,28px);
     background:linear-gradient(92deg,var(--accent),#7af0d8 40%,#b8f3ff);

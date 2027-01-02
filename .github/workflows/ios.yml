@@ -1,0 +1,131 @@
+name: ios
+
+# Builds the iPhone and iPad app for the simulator, lets it walk through the games against
+# a server on the same Mac (never the live one), and keeps pictures of what it saw.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Start a test server
+        run: |
+          pip install -q -r backend/requirements.txt
+          DATABASE_URL=sqlite:///$RUNNER_TEMP/tour.sqlite nohup python -m uvicorn backend.app:app --port 8123 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8123/api/app && break; sleep 1; done
+      - name: Pack the pages
+        working-directory: app
+        env:
+          GC_SERVER: http://localhost:8123
+          GC_TOUR: "1"
+        run: |
+          npm ci
+          npm run build
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" ios/App/App/Info.plist
+      - name: Build
+        working-directory: app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*App/|BUILD" || { tail -40 build.log; exit 1; }
+      - name: Start the simulator
+        timeout-minutes: 8
+        run: |
+          xcrun simctl list devices available | tee devices.txt
+          # The smallest one there is: fewer pixels to draw keeps the simulator from stalling.
+          ID=$( (grep -E "^ +(iPhone [0-9]+e|iPad mini)" devices.txt; cat devices.txt) | grep -E "^ +${{ matrix.kind }}" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID"
+      - name: Walk through the app
+        timeout-minutes: 14
+        run: |
+          # macOS has no timeout command; a simulator that stops answering must not hold the job.
+          # The walk runs on the side, so that even a command that can't be stopped doesn't hold us.
+          mkdir -p shots
+          cat > walk.sh <<'SH'
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          APP=$(find app/ios/App/build/Build/Products -maxdepth 2 -name '*.app' | head -1)
+          date; lim 200 xcrun simctl install "$ID" "$APP"
+          date; lim 60 xcrun simctl launch "$ID" org.crumbquest.stickmenhub
+          for i in $(seq -w 1 22); do
+            sleep 5
+            lim 15 xcrun simctl io "$ID" screenshot "shots/$KIND-$i.png" > shot.log 2>&1 || { echo "picture $i failed"; tail -2 shot.log; }
+          done
+          date; touch walked
+          SH
+          KIND=${{ matrix.kind }} nohup bash walk.sh > walk.log 2>&1 < /dev/null &
+          for i in $(seq 1 110); do [ -f walked ] && break; sleep 5; done
+          cat walk.log; ls shots; [ -f walked ]
+      - name: Print the pictures as one small sheet
+        if: always()
+        run: |
+          # Text in the log (base64 JPEG), for reviewers who can't download artifacts.
+          pip install -q pillow
+          python - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("shots/*.png"))
+          if files:
+              w = 300
+              h = max(int(im.height * w / im.width) for im in map(Image.open, files))
+              sheet = Image.new("RGB", (w * 6, h * -(-len(files) // 6)))
+              for k, f in enumerate(files):
+                  im = Image.open(f).convert("RGB")
+                  sheet.paste(im.resize((w, int(im.height * w / im.width))), (k % 6 * w, k // 6 * h))
+              out = io.BytesIO()
+              sheet.save(out, "JPEG", quality=72)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 4000):
+                  print("SHEET " + text[i:i + 4000])
+          PY
+      - name: Check that it signed up and sent a score
+        run: |
+          python - <<'PY'
+          import os, sqlite3
+          db = sqlite3.connect(os.environ["RUNNER_TEMP"] + "/tour.sqlite")
+          rows = db.execute("select u.username, u.coins, s.score from users u join scores s on s.user_id = u.id").fetchall()
+          print(rows)
+          assert ("Tour", 3, 7) in rows and {r[0] for r in rows} == {"Tour"}, "the app could not sign up and send a score"
+          PY
+      - if: always()
+        run: grep -E " (4|5)[0-9][0-9] |ERROR" server.log | sort | uniq -c || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.kind }}
+          path: shots
+          retention-days: 7
+      # Without this the job can hang for many minutes after its last step, cleaning up.
+      - name: Stop the simulator and the server
+        if: always()
+        timeout-minutes: 2
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl shutdown all || true
+          pkill -f "uvicorn backend.app" || true
+          pkill -9 -f CoreSimulator || true

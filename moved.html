@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>The Stickmen Hub</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef4fb;color:#243a5e;font:700 18px/1.5 system-ui,sans-serif;text-align:center}a{color:#7d2ae8}</style>
+</head>
+<body>
+<p>Bringing your games over...<br><a href="/">Go to The Stickmen Hub</a></p>
+<script>
+// Takes what moving.html hands over from the old address, then opens the page the player wanted.
+(function () {
+  var OLD = ['https://swirly-potato.charlottexue.com', 'https://swirly-potato.up.railway.app'];
+  var KNOWN = /^(gc:guest(:runs|:avatar)?|gc:away|gc:pref:.+|genesis_save_.+|genesis_music|archeryRange\.v3|archerySkin|echoProgress\.v1|echoColor|echoPulse|orbitDodgeSave|llod_timetrial|llod_music|dldMusic|dldMode|riposte_\w+|hubTheme|hubMusic|hubFeatured|touchControls|lastStoreTab|lastLbBoard|gc:invite)$/;
+  var RUNS = 'gc:guest:runs', DONE = 'gc:moved', go = '/';
+  function runsIn(text) {
+    try { var r = JSON.parse(text); return Array.isArray(r) ? r.filter(function (x) { return x && typeof x.game === 'string' && x.score >= 0 && x.at > 0; }) : []; }
+    catch (e) { return []; }
+  }
+  // `after`: when the newest score already brought over was played. Scores up to then came along
+  // before, and may have gone to an account since, so they must not come a second time.
+  function addRuns(text, after) {
+    var mine = runsIn(localStorage.getItem(RUNS)), fresh = runsIn(text).filter(function (x) { return x.at > after; });
+    if (!fresh.length) return after;
+    var all = mine.concat(fresh).sort(function (a, b) { return a.at - b.at; });
+    while (all.length > 50) {                    // as in shared/gamecenter.js: first the oldest that is nobody's best
+      var i = all.findIndex(function (r) { return all.some(function (o) { return o !== r && o.game === r.game && o.score >= r.score; }); });
+      all.splice(Math.max(0, i), 1);
+    }
+    localStorage.setItem(RUNS, JSON.stringify(all.map(function (x, n) { return { id: n + 1, game: x.game, score: x.score, at: x.at }; })));
+    return fresh.reduce(function (m, x) { return Math.max(m, x.at); }, after);
+  }
+  try {
+    var bytes = Uint8Array.from(atob(decodeURIComponent(location.hash.slice(1))), function (c) { return c.charCodeAt(0); });
+    var data = JSON.parse(new TextDecoder().decode(bytes)), from = document.referrer ? new URL(document.referrer).origin : '';
+    var want = new URL(data.to, location.origin);
+    if (want.origin === location.origin && want.pathname !== '/moved') go = want.pathname.replace(/^\/+/, '/') + want.search + want.hash;
+    if (OLD.indexOf(from) >= 0) {                // anyone can write a link; only the old address may fill this one in
+      var keep = data.keep || {}, before = localStorage.getItem(DONE);
+      var newest = addRuns(keep[RUNS], +before || 0);
+      localStorage.setItem(DONE, String(newest));
+      if (before === null) Object.keys(keep).forEach(function (k) {
+        if (k !== RUNS && KNOWN.test(k) && typeof keep[k] === 'string' && localStorage.getItem(k) === null) localStorage.setItem(k, keep[k]);
+      });
+    }
+  } catch (e) {}
+  location.replace(go);
+})();
+</script>
+</body>
+</html>

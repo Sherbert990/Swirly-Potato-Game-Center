@@ -40,6 +40,16 @@ Set `ADMIN_KEY` in Railway → Variables to a long random key (16 characters or 
 `/admin` and type it in. There you can clear a report, hide a name or block a player. Until it's
 set the page is off, but a name that 3 players report is still hidden.
 
+## The iPhone and iPad app
+`app/` packs the same pages with Capacitor 9 (Node 24, Xcode 27). `app/build.js` copies them, sets
+the server address and leaves out the Google tag. The app's version is in `app/package.json`.
+```
+cd app && npm ci && npm run build     # then open app/ios/App/App.xcodeproj on a Mac
+```
+The `ios` workflow builds it on GitHub's Macs, walks through the games in an iPhone and an iPad
+simulator against a throwaway server, and keeps the pictures ("shots") for 7 days. Pages are
+packed into the app, so a website change reaches it only with a new app version.
+
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.
@@ -47,3 +57,12 @@ set the page is off, but a name that 3 players report is still hidden.
   `capacitor://localhost`, so it uses a token instead (`auth.sign_in`, `APP_ORIGINS`).
   Raise `APP_MIN_VERSION` to make older apps ask for an update (`APP_STORE_URL` is the link).
 - Keep prod creds ONLY in Railway Variables — never in the repo.
+
+## Changing the website's address
+
+1. Add the new domain in Railway and its DNS records, and check that the new address opens the game.
+2. Set `MOVED_TO` in Railway to the new address (`https://...`, no slash at the end). Pages on the
+   old addresses (`OLD_HOSTS` in `backend/config.py`) then send players over, with guest scores and
+   progress (`moving.html` to `moved.html`). Players with accounts sign in again.
+3. Keep the old domain in Railway and in DNS for as long as players may still come by it. Removing
+   `MOVED_TO` undoes the move.
