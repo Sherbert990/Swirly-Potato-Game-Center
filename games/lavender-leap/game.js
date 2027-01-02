@@ -1784,7 +1784,7 @@ const music = (() => {
   }
   function ensure() {
     if (actx) return;
-    actx = GameCenter.audio(); master = actx.createGain(); master.gain.value = 0.5;
+    actx = GameCenter.audio(); master = actx.createGain(); master.gain.value = 0.2;
     const comp = actx.createDynamicsCompressor(); master.connect(comp); comp.connect(actx.destination);
   }
   function apply() {

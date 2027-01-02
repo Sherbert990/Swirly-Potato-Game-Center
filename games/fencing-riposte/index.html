@@ -180,10 +180,14 @@ function refreshStats(){ $('menuRetries').textContent=retries;
   const rc=$('retryCount'); if(rc) rc.textContent=retries; }
 
 // ===== AUDIO =====
+const VOLUME=0.26;   // everything, beat included
 let actx,masterGain,muted=false,noiseBuf,musicStep=0,musicNextTime=0,currentBd=BASE_BD;
 function mtof(m){return 440*Math.pow(2,(m-69)/12);}
 function initAudio(){ actx=GameCenter.audio();   // shared context, unlocked on the first tap
-  masterGain=actx.createGain(); masterGain.gain.value=muted?0:0.5; masterGain.connect(actx.destination);
+  masterGain=actx.createGain(); masterGain.gain.value=muted?0:VOLUME;
+  // One gentle low-pass takes the buzz off the square waves and the hiss off the drums.
+  const soft=actx.createBiquadFilter();soft.type='lowpass';soft.frequency.value=1800;soft.Q.value=0.5;
+  masterGain.connect(soft);soft.connect(actx.destination);
   const n=actx.sampleRate*0.4; noiseBuf=actx.createBuffer(1,n,actx.sampleRate);
   const d=noiseBuf.getChannelData(0); for(let i=0;i<n;i++)d[i]=Math.random()*2-1; }
 function synth(midi,at,dur,type,g,det=0){ const o=actx.createOscillator(),ga=actx.createGain();
@@ -200,9 +204,9 @@ function kick(at){ const o=actx.createOscillator(),g=actx.createGain();o.type='s
   o.connect(g);g.connect(masterGain);o.start(at);o.stop(at+0.18); }
 function snare(at){noise(at,0.16,1400,0.28);synth(230,at,0.09,'triangle',0.12);}
 function hat(at){noise(at,0.035,8000,0.10);}
-function clash(){if(!actx)return;const at=actx.currentTime;synth(88,at,0.10,'square',0.11);synth(95,at,0.08,'square',0.08,8);}
-function buzz(){if(!actx)return;synth(46,actx.currentTime,0.16,'sawtooth',0.13);}
-function fanfare(at,win){const n=win?[69,72,76,81]:[69,65,62,57];n.forEach((m,i)=>synth(m,at+i*0.14,0.32,'square',0.16,5));}
+function clash(){if(!actx)return;const at=actx.currentTime;synth(76,at,0.14,'triangle',0.17);synth(83,at,0.11,'triangle',0.10,8);}
+function buzz(){if(!actx)return;synth(50,actx.currentTime,0.18,'triangle',0.26);}
+function fanfare(at,win){const n=win?[69,72,76,81]:[69,65,62,57];n.forEach((m,i)=>synth(m,at+i*0.14,0.32,'triangle',0.20,5));}
 const PROG=[{b:45,t:[57,60,64]},{b:41,t:[53,57,60]},{b:48,t:[60,64,67]},{b:43,t:[55,59,62]},
   {b:45,t:[57,60,64]},{b:41,t:[53,57,60]},{b:43,t:[55,59,62]},{b:43,t:[55,59,62]}];
 const MELODY=[69,72,76,72,69,65,69,72,67,64,67,72,71,74,71,67,69,72,76,72,69,65,69,72,74,71,67,71,69,-1,-1,-1];
@@ -259,7 +263,7 @@ function judgePress(dir,el){ const ph=phaseOf(),hw=p.bd*HITFRAC,pw=p.bd*PERFFRAC
   else {p.results[best]='good';clash();} }
 window.addEventListener('keydown',e=>{
   if(ALLKEYS[e.code])e.preventDefault();
-  if(e.code==='KeyM'){muted=!muted;if(masterGain)masterGain.gain.value=muted?0:0.5;return;}
+  if(e.code==='KeyM'){muted=!muted;if(masterGain)masterGain.gain.value=muted?0:VOLUME;return;}
   if(e.code==='Escape'){if(state!=='menu')quitToMenu();return;}
   if(state==='retry'){if(e.code==='KeyY')doRetry();else if(e.code==='KeyN')declineRetry();return;}
   if(state==='over'){if(e.code==='Enter')gotoMenu();return;}
