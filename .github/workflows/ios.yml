@@ -1,0 +1,80 @@
+name: ios
+
+# Builds the iPhone and iPad app for the simulator, lets it walk through the games against
+# a server on the same Mac (never the live one), and keeps pictures of what it saw.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Start a test server
+        run: |
+          pip install -q -r backend/requirements.txt
+          DATABASE_URL=sqlite:///$RUNNER_TEMP/tour.sqlite nohup python -m uvicorn backend.app:app --port 8123 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8123/api/app && break; sleep 1; done
+      - name: Pack the pages
+        working-directory: app
+        env:
+          GC_SERVER: http://localhost:8123
+          GC_TOUR: "1"
+        run: |
+          npm ci
+          npm run build
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" ios/App/App/Info.plist
+      - name: Build
+        working-directory: app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*App/|BUILD" || { tail -40 build.log; exit 1; }
+      - name: Walk through it on an iPhone and an iPad
+        run: |
+          APP=$(find app/ios/App/build/Build/Products -maxdepth 2 -name '*.app' | head -1)
+          xcrun simctl list devices available > devices.txt
+          mkdir -p shots
+          for kind in iPhone iPad; do
+            ID=$(grep -E "^ +$kind" devices.txt | head -1 | grep -oE '[0-9A-F-]{36}')
+            grep "$ID" devices.txt
+            xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+            xcrun simctl install "$ID" "$APP"
+            xcrun simctl launch "$ID" org.crumbquest.stickmenhub
+            for i in $(seq -w 1 24); do sleep 3; xcrun simctl io "$ID" screenshot "shots/$kind-$i.png" > /dev/null 2>&1; done
+            xcrun simctl shutdown "$ID"
+            python - <<'PY'
+          import os, sqlite3
+          db = sqlite3.connect(os.environ["RUNNER_TEMP"] + "/tour.sqlite")
+          rows = db.execute("select u.username, u.coins, s.score from users u join scores s on s.user_id = u.id").fetchall()
+          print(rows)
+          assert rows == [("Tour", 3, 7)], "the app could not sign up and send a score"
+          db.execute("pragma foreign_keys = off")
+          for t in ("scores", "sessions", "game_plays", "user_daily", "user_achievements", "users"):
+              db.execute(f"delete from {t}")
+          db.commit()
+          PY
+          done
+      - if: always()
+        run: grep -E " (4|5)[0-9][0-9] |ERROR" server.log | sort | uniq -c || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots
+          retention-days: 7

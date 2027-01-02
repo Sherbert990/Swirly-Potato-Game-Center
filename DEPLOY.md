@@ -40,6 +40,16 @@ Set `ADMIN_KEY` in Railway → Variables to a long random key (16 characters or 
 `/admin` and type it in. There you can clear a report, hide a name or block a player. Until it's
 set the page is off, but a name that 3 players report is still hidden.
 
+## The iPhone and iPad app
+`app/` packs the same pages with Capacitor 9 (Node 24, Xcode 27). `app/build.js` copies them, sets
+the server address and leaves out the Google tag. The app's version is in `app/package.json`.
+```
+cd app && npm ci && npm run build     # then open app/ios/App/App.xcodeproj on a Mac
+```
+The `ios` workflow builds it on GitHub's Macs, walks through the games in an iPhone and an iPad
+simulator against a throwaway server, and keeps the pictures ("shots") for 7 days. Pages are
+packed into the app, so a website change reaches it only with a new app version.
+
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.

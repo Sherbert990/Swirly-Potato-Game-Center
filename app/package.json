@@ -1,0 +1,16 @@
+{
+  "name": "stickmen-hub-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The iPhone and iPad app: the website's pages, packed with Capacitor. `version` is the app's version in the App Store.",
+  "scripts": {
+    "build": "node build.js && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

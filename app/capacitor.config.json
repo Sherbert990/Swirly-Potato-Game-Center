@@ -1,0 +1,6 @@
+{
+  "appId": "org.crumbquest.stickmenhub",
+  "appName": "The Stickmen Hub",
+  "webDir": "www",
+  "ios": { "backgroundColor": "#5513b8", "contentInset": "never" }
+}
