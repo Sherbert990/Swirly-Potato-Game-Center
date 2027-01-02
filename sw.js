@@ -4,7 +4,7 @@ const CACHE = 'stickmen-v65';
 const SHELL = [
   '/', '/manifest.webmanifest', '/privacy', '/support', '/shared/pages.css',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/home.js', '/shared/invite.js', '/shared/catalog.json',
-  '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=46', '/games/lavender-leap/styles.css',
+  '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=47', '/games/lavender-leap/styles.css',
   '/games/dont-look-down/dont_look_down.html',
   '/games/echo/index.html',
   '/games/archery-range/index.html',
