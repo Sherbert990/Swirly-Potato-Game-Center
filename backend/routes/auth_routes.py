@@ -90,7 +90,7 @@ def _validate_password(pw: str) -> None:
 
 
 @router.post("/register")
-def register(body: RegisterBody, response: Response, tasks: BackgroundTasks, db: OrmSession = Depends(get_db)):
+def register(body: RegisterBody, request: Request, response: Response, tasks: BackgroundTasks, db: OrmSession = Depends(get_db)):
     name = _validate_username(body.username)
     _validate_password(body.password)
     # An email sent along by someone under 13 is dropped here, before anything keeps it.
@@ -123,13 +123,12 @@ def register(body: RegisterBody, response: Response, tasks: BackgroundTasks, db:
     if email:
         tasks.add_task(emails.send_code, email, emails.new_code(db, user.id, email))
 
-    token = auth.create_session(db, user.id)
-    auth.set_session_cookie(response, token)
-    return {**me_payload(db, user), "starterPack": pack}   # null unless they came from an invite
+    session = auth.sign_in(db, user, request, response)
+    return {**me_payload(db, user), **session, "starterPack": pack}   # null unless they came from an invite
 
 
 @router.post("/login")
-def login(body: LoginBody, response: Response, db: OrmSession = Depends(get_db)):
+def login(body: LoginBody, request: Request, response: Response, db: OrmSession = Depends(get_db)):
     key = (body.username or "").strip().lower()
     _check_login_rate(key)  # brute-force lockout
     user = db.query(User).filter_by(username_key=key).first()
@@ -140,14 +139,13 @@ def login(body: LoginBody, response: Response, db: OrmSession = Depends(get_db))
     _login_fails.pop(key, None)  # success clears the counter
     if moderation.is_blocked(db, user.id):
         raise HTTPException(status_code=403, detail="This account is blocked. The support page says how to reach us")
-    token = auth.create_session(db, user.id)
-    auth.set_session_cookie(response, token)
-    return me_payload(db, user)
+    session = auth.sign_in(db, user, request, response)
+    return {**me_payload(db, user), **session}
 
 
 @router.post("/logout")
 def logout(request: Request, response: Response, db: OrmSession = Depends(get_db)):
-    token = request.cookies.get("sid")
+    token = auth.session_token(request)
     if token:
         auth.destroy_session(db, token)
     auth.clear_session_cookie(response)
@@ -221,7 +219,7 @@ def password_forgot(body: ForgotBody, tasks: BackgroundTasks):
 
 
 @router.post("/password/reset")
-def password_reset(body: ResetBody, response: Response, db: OrmSession = Depends(get_db)):
+def password_reset(body: ResetBody, request: Request, response: Response, db: OrmSession = Depends(get_db)):
     _validate_password(body.password)
     password_hash = auth.hash_password(body.password)
     key = body.username.strip().lower()
@@ -232,8 +230,8 @@ def password_reset(body: ResetBody, response: Response, db: OrmSession = Depends
     _login_fails.pop(key, None)
     if moderation.is_blocked(db, user.id):
         raise HTTPException(status_code=403, detail="This account is blocked. The support page says how to reach us")
-    auth.set_session_cookie(response, auth.create_session(db, user.id))
-    return me_payload(db, user)
+    session = auth.sign_in(db, user, request, response)
+    return {**me_payload(db, user), **session}
 
 
 @router.post("/profile")

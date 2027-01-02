@@ -11,9 +11,11 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
 
+from . import config
 from .routes.auth_routes import router as auth_router
 from .routes.game_routes import router as game_router
 from .routes.moderation_routes import router as moderation_router
@@ -23,6 +25,9 @@ REPO = Path(__file__).resolve().parent.parent
 log = logging.getLogger("stickmenhub")
 
 app = FastAPI(title="The Stickmen Hub")
+# For the app only. No credentials: a cookie is never accepted from another origin.
+app.add_middleware(CORSMiddleware, allow_origins=config.APP_ORIGINS, allow_methods=["GET", "POST"],
+                   allow_headers=["Authorization", "Content-Type", "X-Client"], max_age=600)
 
 
 @app.middleware("http")
@@ -75,6 +80,12 @@ async def handle_db_down(request: Request, exc: OperationalError):
 async def handle_unexpected(request: Request, exc: Exception):
     log.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"detail": "Something went wrong"})
+
+
+@app.get("/api/app")
+def app_info():
+    """What the app asks when it opens: whether it is too old to work with this server."""
+    return {"minVersion": config.APP_MIN_VERSION, "storeUrl": config.APP_STORE_URL or None}
 
 
 @app.get("/")

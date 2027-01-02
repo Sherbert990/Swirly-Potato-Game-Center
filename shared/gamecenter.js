@@ -36,15 +36,32 @@
     --gc-scrim:rgba(6,8,20,.66); --gc-shadow:0 10px 40px rgba(0,0,0,.55);
   }`;
 
+  // ===== Inside the iPhone and iPad app =====
+  // The app's pages come from the device and set window.GC_APP = {server, version} before this
+  // script. Calls then go to that server with a token, because a cookie can't follow them there.
+  // On the website GC_APP isn't set and the cookie does the job, out of reach of scripts.
+  const APP = global.GC_APP || null, SERVER = APP ? APP.server : '', TOKEN_KEY = 'gc:token';
+  const headers = (json) => {
+    const h = json ? { 'Content-Type': 'application/json' } : {}, token = APP && stored(TOKEN_KEY);
+    if (APP) h['X-Client'] = 'app';
+    if (token) h.Authorization = 'Bearer ' + token;
+    return h;
+  };
+
   async function send(path, method, body) {
-    const opts = { method: method || 'GET', credentials: 'same-origin' };
-    if (body !== undefined) {
-      opts.headers = { 'Content-Type': 'application/json' };
-      opts.body = JSON.stringify(body);
+    const opts = { method: method || 'GET', credentials: APP ? 'omit' : 'same-origin', headers: headers(body !== undefined) };
+    if (body !== undefined) opts.body = JSON.stringify(body);
+    const r = await call(path, opts);
+    if (APP) {
+      if (r.ok && r.data && r.data.token) { store(TOKEN_KEY, r.data.token); delete r.data.token; }
+      else if (path === '/api/logout' || (r.ok && path === '/api/account/delete') || (r.status === 401 && path === '/api/me')) store(TOKEN_KEY, null);
     }
+    return r;
+  }
+  async function call(path, opts) {
     let res, data = {};
     try {
-      res = await fetch(path, opts);
+      res = await fetch(SERVER + path, opts);
       try { data = await res.json(); } catch (e) { data = {}; }
     } catch (e) {
       // Network failure (offline, server down) — surfaced, never silent.
@@ -132,7 +149,7 @@
     if (p === '/api/achievements') return no('Create an account to earn achievements.');
     return null;
   }
-  const AUTH_CALLS = ['/api/login', '/api/register', '/api/logout', '/api/claim', '/api/account/delete'];
+  const AUTH_CALLS = ['/api/login', '/api/register', '/api/logout', '/api/claim', '/api/account/delete', '/api/password/reset'];
   function setGuest(on) {
     isGuest = on;
     store(FLAG_KEY, on ? '1' : null);
@@ -282,6 +299,14 @@
     // gameplay / economy (game = slug string)
     submitScore: (game, score, coins) =>
       request('/api/score', 'POST', { game, score, coins }),
+    // For pagehide: the page is going, so nobody hears the answer.
+    submitOnLeave: (game, score, coins) => {
+      const body = JSON.stringify({ game, score, coins });
+      if (!APP) return navigator.sendBeacon('/api/score', new Blob([body], { type: 'application/json' }));
+      fetch(SERVER + '/api/score', { method: 'POST', credentials: 'omit', keepalive: true, headers: headers(true), body }).catch(() => {});
+      return true;
+    },
+    site: () => SERVER || location.origin,                               // for links to send to people
     leaderboard: (game, scope) => request(lb(game, scope), 'GET'),       // scope: 'personal' | 'global'
     buy: (kind, key) => request('/api/store/buy', 'POST', { kind, key }),// kind: 'avatar' | 'item'
     use: (item) => request('/api/use', 'POST', { item }),
@@ -1272,7 +1297,29 @@
   else document.addEventListener('DOMContentLoaded', initChrome);
 
   // PWA: register the service worker once (loaded on the hub + every game).
-  if ('serviceWorker' in navigator) {
+  // An app from before a big change to the server can't be fixed from here: ask for the update.
+  function older(a, b) {
+    const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+    return false;
+  }
+  async function checkAppVersion() {
+    const r = await call('/api/app', { credentials: 'omit' });
+    if (!r.ok || !older(APP.version, r.data.minVersion)) return;     // offline: play on
+    const box = document.createElement('div');
+    box.id = 'gc-update'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'gc-update-t');
+    box.style.cssText = 'position:fixed;inset:0;z-index:100000;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--gc-plate-bg);color:var(--gc-ink);font:600 17px/1.5 Nunito,sans-serif';
+    box.innerHTML = '<div id="gc-update-t" style="font:700 28px/1.2 Fredoka,sans-serif">Time to update</div><div>Get the newest version from the App Store to keep playing.</div>';
+    if (/^https:\/\/apps\.apple\.com\//.test(r.data.storeUrl || '')) {
+      const a = document.createElement('a'); a.href = r.data.storeUrl; a.textContent = 'Open the App Store';
+      a.style.cssText = 'display:grid;place-items:center;min-height:48px;padding:0 22px;border-radius:14px;background:var(--gc-accent);color:var(--gc-on-accent);text-decoration:none;font:600 17px/1 Fredoka,sans-serif';
+      box.appendChild(a);
+    }
+    document.body.appendChild(box);
+  }
+  if (APP) onReady(checkAppVersion);
+
+  if (!APP && 'serviceWorker' in navigator) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('/sw.js').catch(function () {});
     });

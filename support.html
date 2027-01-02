@@ -45,7 +45,7 @@
   <p>See also: <a href="/privacy">Privacy</a>.</p>
 </main>
 <script>
-fetch('/api/support').then((r) => r.json()).then((d) => {
+fetch((window.GC_APP ? GC_APP.server : '') + '/api/support').then((r) => r.json()).then((d) => {
   const on = /^[^\s@]+@[^\s@]+$/.test(d.email || '');
   if (on) { const a = document.getElementById('mail'); a.textContent = d.email; a.href = 'mailto:' + d.email; }
   document.getElementById(on ? 'contact' : 'noContact').hidden = false;

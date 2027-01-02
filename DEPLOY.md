@@ -43,6 +43,7 @@ set the page is off, but a name that 3 players report is still hidden.
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.
-- Same-origin cookies are fine here. A future Capacitor app loads from a different
-  origin and will need JWT + CORS (DESIGN.md §9.1).
+- The website signs in with a same-origin cookie. The iPhone and iPad app loads from
+  `capacitor://localhost`, so it uses a token instead (`auth.sign_in`, `APP_ORIGINS`).
+  Raise `APP_MIN_VERSION` to make older apps ask for an update (`APP_STORE_URL` is the link).
 - Keep prod creds ONLY in Railway Variables — never in the repo.
