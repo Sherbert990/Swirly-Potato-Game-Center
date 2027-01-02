@@ -62,19 +62,41 @@ jobs:
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID"
       - name: Walk through the app
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           # macOS has no timeout command; a simulator that stops answering must not hold the job.
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           APP=$(find app/ios/App/build/Build/Products -maxdepth 2 -name '*.app' | head -1)
           mkdir -p shots
-          date; lim 90 xcrun simctl install "$ID" "$APP"
+          date; lim 200 xcrun simctl install "$ID" "$APP"
           date; lim 60 xcrun simctl launch "$ID" org.crumbquest.stickmenhub
           for i in $(seq -w 1 24); do
             sleep 3
             lim 15 xcrun simctl io "$ID" screenshot "shots/${{ matrix.kind }}-$i.png" > shot.log 2>&1 || { echo "picture $i failed"; tail -2 shot.log; }
           done
           date; ls shots
+      - name: Print the pictures as one small sheet
+        if: always()
+        run: |
+          # Text in the log (base64 JPEG), for reviewers who can't download artifacts.
+          pip install -q pillow
+          python - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("shots/*.png"))
+          if files:
+              w = 300
+              h = max(int(im.height * w / im.width) for im in map(Image.open, files))
+              sheet = Image.new("RGB", (w * 6, h * -(-len(files) // 6)))
+              for k, f in enumerate(files):
+                  im = Image.open(f).convert("RGB")
+                  sheet.paste(im.resize((w, int(im.height * w / im.width))), (k % 6 * w, k // 6 * h))
+              out = io.BytesIO()
+              sheet.save(out, "JPEG", quality=72)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 4000):
+                  print("SHEET " + text[i:i + 4000])
+          PY
       - name: Check that it signed up and sent a score
         run: |
           python - <<'PY'

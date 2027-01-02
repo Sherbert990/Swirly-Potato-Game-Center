@@ -4,14 +4,14 @@
   const wait = (s) => new Promise((r) => setTimeout(r, s * 1000)), step = +(sessionStorage.getItem('tour') || 0);
   const go = (n, url) => { sessionStorage.setItem('tour', n); location.href = url; };
   const GAMES = ['echo/index.html', 'lavender-leap/index.html', 'dont-look-down/dont_look_down.html', 'archery-range/index.html', 'fencing-riposte/index.html', 'genesis/index.html', 'orbit-dodge/index.html'];
-  await wait(5);
+  await wait(12);
   if (step === 0) {
     const r = await GameCenter.register({ username: 'Tour', password: 'tour-pass' });
     const s = await GameCenter.submitScore('echo', 7, 3);
     console.log('tour', r.status, r.error, s.status, s.error);
     return go(1, '/');
   }
-  if (step === 1) { await GameCenter.openLeaderboards('echo'); await wait(5); return go(2, '/games/' + GAMES[0]); }
+  if (step === 1) { await GameCenter.openLeaderboards('echo'); await wait(8); return go(2, '/games/' + GAMES[0]); }
   if (step - 1 < GAMES.length) return go(step + 1, '/games/' + GAMES[step - 1]);
   if (step - 1 === GAMES.length) return go(step + 1, '/privacy.html');
 })();
