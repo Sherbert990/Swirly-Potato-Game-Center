@@ -35,7 +35,14 @@ DATABASE_URL = _normalize_db_url(os.getenv(
 
 # Cookie flags from config (T11): Secure only in prod so http:// dev still works.
 COOKIE_SECURE = ENV == "prod"
-COOKIE_SAMESITE = "lax"  # Capacitor build will switch to "none" + CORS (DESIGN.md §9.1)
+COOKIE_SAMESITE = "lax"
+
+# The iPhone and iPad app. Its pages come from the device, so a cookie for this site never
+# reaches us from there: it signs in with a token instead (auth.sign_in). These are the
+# only other origins that may call /api.
+APP_ORIGINS = [o.strip() for o in os.getenv("APP_ORIGINS", "capacitor://localhost").split(",") if o.strip()]
+APP_MIN_VERSION = os.getenv("APP_MIN_VERSION", "").strip() or "0"   # older apps ask the player to update
+APP_STORE_URL = os.getenv("APP_STORE_URL", "").strip()
 SESSION_DAYS = 30
 
 # Anti-cheat sanity caps (D3 / T5). Server is the source of truth for the wallet.

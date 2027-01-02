@@ -45,7 +45,7 @@ Both games already have full economies, stored in the wrong place, twice.
 | Auth | **Starlette `SessionMiddleware`** + **`bcrypt` directly** (NOT passlib) | passlib 1.7.4 crashes against bcrypt>=4.1; use `bcrypt.hashpw`/`checkpw` (~6 lines) + a >72-byte guard. Keep auth swappable for a future JWT/mobile build. |
 | Session storage (D1) | **DB-backed session table** | `sessions(token, user_id, expires)`. More code now, but supports server-side logout/ban + "remember me" (Phase 7) without a later rewrite. |
 | Tests (D2) | **pytest + real MySQL (docker-compose)** | Test against the engine you ship; SQLite hides MySQL behavior (case-folded unique usernames, index ordering, utf8mb4). Transaction-rollback fixtures + `app.dependency_overrides`. |
-| Cookie flags | **driven from config** | `secure=(env=="prod")`, `samesite="lax"`, `httponly=True`. Capacitor later needs `SameSite=None; Secure` + explicit CORS (no wildcard with credentials). |
+| Cookie flags | **driven from config** | `secure=(env=="prod")`, `samesite="lax"`, `httponly=True`. The app uses a token instead (`auth.sign_in`), since WebKit drops cross-site cookies even with `SameSite=None`. |
 | Economy | **Shared wallet** | One coin balance across all games. |
 | Coins | **Earned in-game**, credited at game-over | Collected during play; client reports total. See anti-cheat below. |
 | **Anti-cheat (D3)** | **Server-side sanity caps** | Clamp coins/submission, reject impossible scores, rate-limit score posts. ~20 lines; protects the leaderboard's fun; teaches validation. Full server-authoritative scoring is explicitly out of scope. |
@@ -175,8 +175,8 @@ driven by the `games` table (§5); the cards above are the rendering of it.
 ## 9. Open Items / Watch-outs
 
 1. **Cookie auth vs. mobile.** `same-origin` cookies are great for web; Capacitor
-   loads from a local origin → likely **JWT + CORS** for the App Store build. Keep
-   auth swappable in the SDK.
+   loads from a local origin, so the app gets the session token in the answer and
+   sends it in an `Authorization` header (`window.GC_APP` in the SDK, `auth.sign_in`).
 2. **ES modules + serving.** ES modules need an HTTP origin (no `file://`); the
    FastAPI same-origin serve covers this. Capacitor module-loading needs checking
    before the app-store build.

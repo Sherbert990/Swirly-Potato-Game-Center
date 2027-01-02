@@ -739,8 +739,8 @@ function drawAnyAvatar(key, cv){
 let myAvatar = null;   // avatar key shown in the bar when there is no custom picture
 let myPfp = null;   // current custom picture (data URL) — cached after first fetch
 async function fetchPfp(){
-  try { const r = await fetch('/api/profile/pfp', {credentials:'same-origin'});
-    if (r.ok) myPfp = (await r.json()).data || null; } catch(e){}
+  const r = await GameCenter._request('/api/profile/pfp');
+  if (r.ok) myPfp = r.data.data || null;
   renderPavPfp();
   return myPfp;
 }
@@ -819,16 +819,16 @@ async function renderProfile(){
       c.drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, S, S);
       const dataUrl = cv.toDataURL('image/jpeg', 0.85);
       URL.revokeObjectURL(img.src);
-      const r = await fetch('/api/profile/pfp', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body: JSON.stringify({data: dataUrl})});
+      const r = await GameCenter._request('/api/profile/pfp', 'POST', {data: dataUrl});
       if (r.ok){ myPfp = dataUrl; renderPavPfp(); toast('Picture updated!'); renderProfile(); }
-      else toast((await r.json()).detail || 'Could not upload that.');
+      else toast(r.error || 'Could not upload that.');
     };
     img.onerror = () => toast('That file is not an image.');
     img.src = URL.createObjectURL(f);
   };
   const rm = $('pfpRemove');
   if (rm) rm.onclick = async () => {
-    const r = await fetch('/api/profile/pfp', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body: JSON.stringify({data: null})});
+    const r = await GameCenter._request('/api/profile/pfp', 'POST', {data: null});
     if (r.ok){ myPfp = null; renderPavPfp(); toast('Picture removed.'); renderProfile(); }
   };
 }

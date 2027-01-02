@@ -2019,11 +2019,7 @@ window.addEventListener("pagehide", () => {
     try {
       const { slug, score } = runSlugAndScore();
       if (gc.guest) { GameCenter.guest.record(slug, score); return; }
-      navigator.sendBeacon(
-        "/api/score",
-        new Blob([JSON.stringify({ game: slug, score: score | 0, coins: runCoins })],
-                 { type: "application/json" })
-      );
+      GameCenter.submitOnLeave(slug, score | 0, runCoins);
     } catch (e) {}
   }
 });

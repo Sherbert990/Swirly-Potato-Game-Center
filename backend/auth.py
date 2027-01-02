@@ -1,9 +1,11 @@
 """
 Auth: bcrypt directly (NOT passlib — eng review), DB-backed sessions (D1),
-identity derived ONLY from the session cookie (IDOR-safe, T4).
+identity derived ONLY from the session (IDOR-safe, T4): a cookie on the website,
+the same session token in an Authorization header from the app.
 """
 import datetime
 import secrets
+from typing import Optional
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request, Response
@@ -73,9 +75,27 @@ def clear_session_cookie(resp: Response) -> None:
                     secure=config.COOKIE_SECURE, samesite=config.COOKIE_SAMESITE, path="/")
 
 
+def session_token(request: Request) -> Optional[str]:
+    """The header wins, so the app is never mixed up with a cookie that happens to be around."""
+    kind, _, token = request.headers.get("authorization", "").partition(" ")
+    if kind.lower() == "bearer":
+        return token.strip() or None
+    return request.cookies.get("sid")
+
+
+def sign_in(db: OrmSession, user: User, request: Request, response: Response) -> dict:
+    """Start a session. The website gets a cookie that scripts can't read; the app, which
+    can't use one, gets the token in the answer. Returns what to add to that answer."""
+    token = create_session(db, user.id)
+    if request.headers.get("x-client") == "app":
+        return {"token": token}
+    set_session_cookie(response, token)
+    return {}
+
+
 def session_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
     """The ONLY way a request gets a user identity. No client-supplied user id is ever trusted."""
-    token = request.cookies.get("sid")
+    token = session_token(request)
     if not token:
         raise HTTPException(status_code=401, detail="Not logged in")
     s = db.get(DbSession, token)

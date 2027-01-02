@@ -76,7 +76,7 @@
       const r = await GameCenter._request('/api/invite');
       if (mine !== opened) return;                 // closed, or something else opened, while we waited
       if (!r.ok) { $('inviteBody').replaceChildren(para(r.error || 'Could not load your link. Try again.')); return; }
-      const d = r.data, url = location.origin + '/?invite=' + d.code;
+      const d = r.data, url = GameCenter.site() + '/?invite=' + d.code;
       const field = el('input', { id: 'inviteLink', readOnly: true, value: url, onclick: () => field.select() });
       field.setAttribute('aria-label', 'Your invite link');
       const kids = [para('Send this link to a friend. They get a starter pack when they sign up, and you get ', el('b', { textContent: d.reward + ' coins' }), d.confirm ? ' once they confirm their email.' : '.'), field];

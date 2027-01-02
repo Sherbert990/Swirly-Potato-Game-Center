@@ -12,7 +12,7 @@ function boot({ url = 'http://localhost/', answers = {}, guest = false, seed } =
     { url, runScripts: 'dangerously' });
   const { window } = dom, toasts = [], state = { joins: 0 };
   if (seed) window.localStorage.setItem('gc:invite', JSON.stringify(seed));
-  window.GameCenter = { guest: { active: () => guest }, _request: async (p) => answers[p] || { ok: false, status: 404, data: {} } };
+  window.GameCenter = { site: () => window.location.origin, guest: { active: () => guest }, _request: async (p) => answers[p] || { ok: false, status: 404, data: {} } };
   window.eval(read('shared/invite.js'));
   const invite = window.HubInvite({ toast: (m) => toasts.push(m), signUp: () => state.joins++ });
   return { window, invite, toasts, state, $: (id) => window.document.getElementById(id) };
