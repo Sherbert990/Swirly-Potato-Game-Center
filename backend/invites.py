@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
-from . import auth, config
+from . import auth, config, moderation
 from .models import Avatar, GamePlay, Invite, InviteCode, StoreItem, User, UserAvatar, UserEmail, UserItem
 from .seed import CATALOG, ITEM_GAME
 
@@ -85,7 +85,7 @@ def redeem(db: OrmSession, friend: User, code: Optional[str]) -> Optional[dict]:
         db.add(UserItem(user_id=friend.id, item_key=i["key"], quantity=i["quantity"]))
     for a in pack["avatars"]:
         db.add(UserAvatar(user_id=friend.id, avatar_key=a["key"]))
-    return {"from": inviter.username, **pack}
+    return {"from": moderation.name_for(db, inviter), **pack}
 
 
 def _pay(db: OrmSession, friend_id: int) -> None:
