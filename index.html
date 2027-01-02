@@ -18,10 +18,12 @@
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/tab-64.png">
 
-<!-- Fonts are self-hosted (assets/fonts) so the look never depends on Google's CDN -->
+<!-- Fonts are self-hosted (assets/fonts) so the look never depends on another site -->
 <link href="/assets/fonts/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="/assets/fonts/tabler-icons.css">
 <style>
+/* No scroll bars: scroll with the wheel, a finger, or by holding the mouse and dragging (shared/gamecenter.js). */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 :root{--panel:#fffaf0;--ink:#243a5e;--muted:#5a6b86;--line:rgba(190,205,230,.9);--accent:#7d2ae8;--accent2:#1d9e75;--toggbg:#ece4f6;--err:#c0392b;
  --edge:#243a5e;--bw:2px;--paper:#fff8ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .3 0 0 0 0 .4 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");--drop:0 4px 0 #243a5e,0 6px 22px rgba(40,60,110,.18);--pilldrop:0 0 0 2px #fff,0 3px 0 2px #243a5e;
  --hover:rgba(36,58,94,.09);--accentink:#7d2ae8;--coinbg:#fff;--coinedge:#243a5e;--coinink:#94690a;--tagbg:#ffd23f;--tagink:#243a5e;--tagedge:#243a5e;
@@ -50,7 +52,7 @@ body{font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:#bfe3f7
 .authCard{width:380px;max-width:94vw;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 10px 40px rgba(40,60,110,.25)}
 .authCard .brand{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700;font-size:22px;color:var(--accent);margin-bottom:4px}
 .authSub{text-align:center;color:var(--muted);font-weight:700;font-size:13px;margin-bottom:16px}
-.authCard input{width:100%;font:inherit;font-size:15px;padding:11px 13px;margin:6px 0;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
+.authCard input,#resetModal input{width:100%;font:inherit;font-size:15px;padding:11px 13px;margin:6px 0;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
 .authCard label{font-size:12px;color:var(--muted);font-weight:700}
 .starters{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 4px}
 .starter{border:2px solid var(--line);background:var(--toggbg);border-radius:11px;padding:3px;cursor:pointer;line-height:0}
@@ -121,7 +123,7 @@ body.guest [data-signed],body:not(.guest) [data-guest]{display:none!important}
 #ageRow input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
 #ageRow span{display:grid;place-items:center;min-height:44px;border:2px solid var(--line);border-radius:11px;font-size:15px;color:var(--ink)}
 #ageRow input:checked+span{border-color:var(--accent);background:var(--accent);color:#fff}#ageRow input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
-.verifyBar{display:flex;align-items:center;gap:12px;padding:10px 14px;font-weight:700}.verifyBar[hidden],#verifyModal [hidden]{display:none}
+.verifyBar{display:flex;align-items:center;gap:12px;padding:10px 14px;font-weight:700}.verifyBar[hidden],#verifyModal [hidden],#resetModal [hidden],#authForgot[hidden]{display:none}
 #delModal .btn{background:#c0392b}#delModal .btn:disabled{opacity:.6}
 .verifyBar>i{font-size:22px;color:var(--accent)}.verifyBar span{flex:1}.verifyBar button{min-height:44px;border:none;cursor:pointer;font:700 15px/1 Nunito,sans-serif}
 #verifyInput,#delPass{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
@@ -155,10 +157,8 @@ h2.pill{--tilt:2deg;transform:rotate(1.5deg);font-size:20px;padding-right:9px}
 h2.pill small{display:grid;place-items:center;min-width:24px;height:24px;border-radius:12px;font-size:13px;color:var(--onink);background:var(--ink)}
 h2.pill small:empty{display:none}
 button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(--accentink);font:800 14px/1 Nunito,sans-serif;cursor:pointer}
-.shelf{display:flex;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 26px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.shelf{display:flex;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 26px;-webkit-overflow-scrolling:touch}
 #hub .shelf{padding:18px 26px 14px;margin:0 -20px}
-.shelf::-webkit-scrollbar{display:none}
-@media(hover:hover){.shelf{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}.shelf::-webkit-scrollbar{display:block;height:8px}.shelf::-webkit-scrollbar-thumb{background:var(--edge);border-radius:4px}}
 .shelf li{flex:1 0 168px;max-width:240px;scroll-snap-align:start;display:flex}
 .tile{position:relative;flex:1;padding:8px;border-radius:16px;color:var(--ink);background:var(--paper);border:var(--bw) solid var(--tileedge);box-shadow:var(--tiledrop)}
 .tile img{display:block;width:100%;height:120px;object-fit:cover;border-radius:11px;border:var(--bw) solid var(--tileedge);background:#101427}
@@ -254,6 +254,7 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     </div>
     <button class="btn" id="authSubmit">Sign in</button>
     <div class="err" id="authErr"></div>
+    <button class="linkbtn" id="authForgot" hidden>Forgot your password?</button>
     <button class="linkbtn" id="authToggle">New here? Create an account</button>
     <div class="or">or</div>
     <button class="btn guestBtn" id="authGuest"><i class="ti ti-player-play-filled" aria-hidden="true"></i> Play as a guest</button>
@@ -339,6 +340,21 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <button type="button" class="linkbtn" id="verifyChange"></button>
     <button type="button" class="linkbtn" id="verifyLogout">Log out</button>
     <button type="button" class="linkbtn" id="verifyDelete">Delete my account</button>
+  </form>
+</div>
+
+<div id="resetModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <form class="modalCard" id="resetForm" novalidate>
+    <div class="modalHead"><span id="resetTitle">Choose a new password</span><button type="button" class="nav" id="resetClose" aria-label="Close"><i class="ti ti-x"></i></button></div>
+    <p id="resetText" role="status"></p>
+    <input id="resetUser" placeholder="Username" aria-label="Username" autocomplete="username" maxlength="32">
+    <div id="resetStep2" hidden>
+      <input id="resetCode" placeholder="6-digit code" aria-label="6-digit code" inputmode="numeric" autocomplete="one-time-code" maxlength="7">
+      <input id="resetPass" type="password" placeholder="New password" aria-label="New password" autocomplete="new-password">
+    </div>
+    <div class="err" id="resetErr" role="alert"></div>
+    <button class="btn" id="resetGo"></button>
+    <button type="button" class="linkbtn" id="resetAgain">Send a new code</button>
   </form>
 </div>
 
@@ -506,13 +522,56 @@ function setMode(m){
   $('authPass').autocomplete = m==='signup' ? 'new-password' : 'current-password';
   $('authErr').textContent = '';
   invite.note(m === 'signup');
-  if (m==='signup') GameCenter.signupOptions().then(r => { $('ageRow').hidden = !(r.ok && r.data.email); askEmail(); });
+  $('authForgot').hidden = true;
+  GameCenter.signupOptions().then(r => {
+    const on = !!(r.ok && r.data.email);
+    if (m==='signup') { $('ageRow').hidden = !on; askEmail(); }
+    $('authForgot').hidden = !on || mode==='signup';
+  });
 }
 // From 13 up we ask for an email. The server decides the same way, and nobody keeps the answer.
 const over13 = () => { const c = document.querySelector('input[name=over13]:checked'); return c ? c.value === '1' : null; };
 function askEmail(){ $('emailRow').hidden = $('ageRow').hidden || !over13(); }
 $('ageRow').addEventListener('change', askEmail);
 $('authToggle').onclick = () => setMode(mode==='signup'?'login':'signup');
+
+// ---- forgotten password: ask for a code, then type it in with a new password ----
+let resetFor = null;   // the username a code went to
+function drawReset(){
+  const sent = resetFor !== null;
+  $('resetText').textContent = sent
+    ? `If ${resetFor} has a verified email, we sent a code there. It can take a minute, so check your spam folder too.`
+    : "Enter your username and we'll email you a code. This only works if you verified an email.";
+  $('resetUser').hidden = sent; $('resetStep2').hidden = $('resetAgain').hidden = !sent;
+  $('resetGo').textContent = sent ? 'Save and sign in' : 'Email me a code';
+  $('resetErr').textContent = '';
+  $(sent ? 'resetCode' : 'resetUser').focus();
+}
+function closeReset(){ $('resetModal').classList.add('hidden'); $('resetCode').value = $('resetPass').value = ''; }
+async function sendReset(name){
+  const r = await GameCenter.forgotPassword(name);
+  if (!r.ok){ $('resetErr').textContent = r.error || 'Something went wrong.'; return; }
+  resetFor = name; drawReset();
+}
+$('authForgot').onclick = () => { resetFor = null; $('resetUser').value = $('authUser').value.trim(); $('resetModal').classList.remove('hidden'); drawReset(); };
+$('resetClose').onclick = () => { closeReset(); $('authForgot').focus(); };
+$('resetAgain').onclick = () => sendReset(resetFor);
+$('resetForm').onsubmit = async (e) => {
+  e.preventDefault(); $('resetErr').textContent = '';
+  if (resetFor === null){
+    const name = $('resetUser').value.trim();
+    if (!name){ $('resetErr').textContent = 'Enter your username.'; return; }
+    $('resetGo').disabled = true; await sendReset(name); $('resetGo').disabled = false; return;
+  }
+  const code = $('resetCode').value.trim(), password = $('resetPass').value;
+  if (!code || !password){ $('resetErr').textContent = 'Enter the code and a new password.'; return; }
+  $('resetGo').disabled = true;
+  const r = await GameCenter.resetPassword({ username: resetFor, code, password });
+  $('resetGo').disabled = false;
+  if (!r.ok){ $('resetErr').textContent = r.error || 'Something went wrong.'; return; }
+  closeReset(); $('authPass').value = '';
+  await boot(); toast('Your new password is saved.');
+};
 
 async function doAuth(){
   const username = $('authUser').value.trim();

@@ -227,6 +227,23 @@ describe('pickers scale past ~8 games', () => {
     assert.match(lb().querySelector('[data-list] .me').textContent, /that's you/);
   });
 
+  test('leaderboards: a flag on other players only, and a report says who and why', async () => {
+    const w = await bootWith(bigManifest(3), USER), sent = [];
+    const names = ['<b>Ana</b>', 'Zoe', 'Player', 'Pip'];
+    w.GameCenter.leaderboard = async () => ({ ok: true, data: names.map((username, i) => ({ username, score: 9 - i })) });
+    await w.GameCenter.openLeaderboards('g1'); await new Promise((r) => setTimeout(r, 5));
+    const lb = w.document.getElementById('gc-lb'), flags = [...lb.querySelectorAll('[data-report]')];
+    assert.deepEqual(flags.map((f) => f.getAttribute('data-report')), ['<b>Ana</b>', 'Pip']);   // not you, not a hidden name
+    const real = w.fetch;
+    w.fetch = async (u, o) => { if (u === '/api/report') { sent.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({ ok: true }) }; } return real(u, o); };
+    flags[1].click();
+    lb.querySelector('[data-why="name"]').click(); await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(sent, [{ username: 'Pip', reason: 'name' }]);
+    assert.match(lb.querySelector('[data-msg]').textContent, /Thanks/); assert.ok(lb.querySelector('[data-report-box]').hidden);
+    flags[0].click(); lb.querySelector('[data-why=""]').click();
+    assert.equal(sent.length, 1);
+  });
+
   test('leaderboards: one chip per game, mode sub-tabs only for multi-board games', async () => {
     const w = await bootWith(bigManifest(20), USER);
     await w.GameCenter.openLeaderboards();

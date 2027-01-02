@@ -8,9 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
 from ..db import get_db
-from ..models import (User, Game, Score, Avatar, StoreItem, UserAvatar, UserItem,
+from ..models import (PlayerStatus, User, Game, Score, Avatar, StoreItem, UserAvatar, UserItem,
                       Achievement, UserAchievement, GamePlay)
-from .. import auth, config, invites
+from .. import auth, config, invites, moderation
 from ..seed import SCORE_CAPS
 from ._common import public_user, get_game_or_404, level_for
 
@@ -239,11 +239,12 @@ def leaderboard_global(game: str = Query(...), db: OrmSession = Depends(get_db))
     best = (db.query(Score.user_id.label("uid"), Score.score.label("score"),
                      Score.coins_earned.label("coins"), rn)
             .filter(Score.game_id == g.id).subquery())
-    rows = (db.query(User.username, best.c.score, best.c.coins)
+    rows = (db.query(User.username, best.c.score, best.c.coins, PlayerStatus.name_hidden)
             .join(User, User.id == best.c.uid)
+            .outerjoin(PlayerStatus, PlayerStatus.user_id == User.id)
             .filter(best.c.rn == 1, User.show_on_leaderboard.is_(True))
             .order_by(best.c.score.desc()).limit(20).all())
-    return [{"username": un, "score": sc, "coins": co} for un, sc, co in rows]  # [] when empty (T7)
+    return [{"username": moderation.shown_name(un, hid), "score": sc, "coins": co} for un, sc, co, hid in rows]  # [] when empty (T7)
 
 
 @router.post("/store/buy")

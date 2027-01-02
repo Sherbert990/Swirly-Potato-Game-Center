@@ -7,9 +7,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel
 from sqlalchemy.orm import Session as OrmSession
 
-from ..db import get_db
-from ..models import User, Avatar, UserAvatar, UserPfp
-from .. import auth, config, emails, invites
+from ..db import SessionLocal, get_db
+from ..models import User, Avatar, Session, UserAvatar, UserPfp
+from .. import auth, config, emails, invites, moderation, names
 from ._common import public_user, me_payload
 
 router = APIRouter(prefix="/api")
@@ -53,6 +53,16 @@ class CodeBody(BaseModel):
     code: str
 
 
+class ForgotBody(BaseModel):
+    username: str
+
+
+class ResetBody(BaseModel):
+    username: str
+    code: str
+    password: str
+
+
 class DeleteBody(BaseModel):
     password: str
 
@@ -67,6 +77,9 @@ def _validate_username(raw: str) -> str:
     name = (raw or "").strip()
     if not (1 <= len(name) <= 32):
         raise HTTPException(status_code=422, detail="Username must be 1-32 characters")
+    why = names.problem(name)
+    if why:
+        raise HTTPException(status_code=422, detail=why)
     return name
 
 
@@ -125,6 +138,8 @@ def login(body: LoginBody, response: Response, db: OrmSession = Depends(get_db))
         _record_login_fail(key)
         raise HTTPException(status_code=401, detail="Wrong username or password")
     _login_fails.pop(key, None)  # success clears the counter
+    if moderation.is_blocked(db, user.id):
+        raise HTTPException(status_code=403, detail="This account is blocked. The support page says how to reach us")
     token = auth.create_session(db, user.id)
     auth.set_session_cookie(response, token)
     return me_payload(db, user)
@@ -187,15 +202,50 @@ def email_verify(body: CodeBody, user: User = Depends(auth.session_user), db: Or
     return {"email": emails.status(db, user.id)}
 
 
+def _send_reset(key: str) -> None:
+    with SessionLocal() as db:
+        found = emails.start_reset(db, key)
+    if found:
+        emails.send_reset(*found)
+
+
+@router.post("/password/forgot")
+def password_forgot(body: ForgotBody, tasks: BackgroundTasks):
+    """Says the same, equally fast, whether or not that name has an account with an email."""
+    if not config.email_on():
+        raise HTTPException(status_code=409, detail="We can't send emails right now")
+    key = body.username.strip().lower()[:32]
+    emails.check_reset_rate(key)
+    tasks.add_task(_send_reset, key)
+    return {"ok": True}
+
+
+@router.post("/password/reset")
+def password_reset(body: ResetBody, response: Response, db: OrmSession = Depends(get_db)):
+    _validate_password(body.password)
+    password_hash = auth.hash_password(body.password)
+    key = body.username.strip().lower()
+    user = emails.finish_reset(db, key, body.code)
+    user.password_hash = password_hash
+    db.query(Session).filter_by(user_id=user.id).delete(synchronize_session=False)   # signed out everywhere else
+    db.commit()
+    _login_fails.pop(key, None)
+    if moderation.is_blocked(db, user.id):
+        raise HTTPException(status_code=403, detail="This account is blocked. The support page says how to reach us")
+    auth.set_session_cookie(response, auth.create_session(db, user.id))
+    return me_payload(db, user)
+
+
 @router.post("/profile")
 def profile(body: ProfileBody, user: User = Depends(auth.current_user), db: OrmSession = Depends(get_db)):
-    if body.username is not None:
+    if body.username is not None and body.username.strip() != user.username:   # an older name may stay as it is
         name = _validate_username(body.username)
         key = name.lower()
         clash = db.query(User).filter_by(username_key=key).first()
         if clash and clash.id != user.id:
             raise HTTPException(status_code=409, detail="Username taken")
         user.username, user.username_key = name, key
+        moderation.renamed(db, user.id)
     if body.avatar is not None:
         owned = body.avatar
         av = db.get(Avatar, owned)

@@ -185,3 +185,33 @@ class Invite(Base):
     paid_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)     # None while the friend still has to confirm
     seen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # has the inviter been told
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)
+
+
+class PlayerReport(Base):
+    """One player telling us about another. One report per pair."""
+    __tablename__ = "player_reports"
+    __table_args__ = (UTF8,)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    target_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    reason: Mapped[str] = mapped_column(String(16), nullable=False)   # 'name' | 'cheating'
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)
+
+
+class PlayerStatus(Base):
+    """Set by reports or from /admin. No row means nothing is wrong."""
+    __tablename__ = "player_status"
+    __table_args__ = (UTF8,)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    name_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    name_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)   # looked at and fine: reports don't hide it
+    blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)   # can't sign in
+
+
+class PasswordReset(Base):
+    """The latest code for choosing a new password. Gone once it is used."""
+    __tablename__ = "password_resets"
+    __table_args__ = (UTF8,)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)
+    tries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

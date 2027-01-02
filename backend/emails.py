@@ -1,4 +1,4 @@
-"""Email verification: a six-digit code sent to the address given at sign-up."""
+"""Six-digit codes by email: to verify the address given at sign-up, and to choose a new password."""
 import datetime
 import hashlib
 import hmac
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from . import config, invites
 from .auth import _now
-from .models import UserEmail
+from .models import PasswordReset, User, UserEmail
 
 log = logging.getLogger("stickmenhub")
 _EMAIL_RE = re.compile(r"^[^\s@<>,;:\"()\[\]]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
@@ -30,8 +30,9 @@ def clean(raw: Optional[str]) -> str:
     return email
 
 
-def _hash(user_id: int, code: str) -> str:
-    return hmac.new(config.SECRET_KEY.encode(), f"{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
+def _hash(user_id: int, code: str, use: str = "") -> str:
+    """`use` keeps a code for one thing from working for another."""
+    return hmac.new(config.SECRET_KEY.encode(), f"{use}{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
 def _check_rate(keys: list[str]) -> None:
@@ -101,14 +102,63 @@ def status(db: OrmSession, user_id: int) -> Optional[dict]:
     return {"address": row.email, "locked": left <= 0, "daysLeft": max(0, -int(-left // 86400))}
 
 
+def start_reset(db: OrmSession, username: str) -> Optional[tuple[str, str, str]]:
+    """A code for a new password, as (address, username, code), or None when there is nowhere safe to
+    send it. Only a verified address counts: an unverified one could be a typo, so someone else's inbox."""
+    user = db.query(User).filter_by(username_key=username).first()
+    row = db.get(UserEmail, user.id) if user else None
+    if row is None or not row.verified_at:
+        return None
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    reset = db.get(PasswordReset, user.id)
+    if reset is None:
+        reset = PasswordReset(user_id=user.id)
+        db.add(reset)
+    reset.code_hash, reset.tries = _hash(user.id, code, "reset:"), 0
+    reset.expires_at = _now() + datetime.timedelta(minutes=config.EMAIL_CODE_MINUTES)
+    db.commit()
+    return row.email, user.username, code
+
+
+def check_reset_rate(username: str) -> None:
+    """Counted by the name typed in, so the answer is the same whether or not it has an account."""
+    _check_rate([f"reset:{username}"])
+
+
+def finish_reset(db: OrmSession, username: str, code: str) -> User:
+    """The player this code belongs to. Every way to fail gives the same answer. Caller commits."""
+    wrong = HTTPException(status_code=422, detail="That code isn't right, or it has run out")
+    user = db.query(User).filter_by(username_key=username).first()
+    reset = db.get(PasswordReset, user.id, with_for_update=True) if user else None
+    if reset is None or reset.expires_at < _now() or reset.tries >= config.EMAIL_CODE_TRIES:
+        raise wrong
+    if not hmac.compare_digest(reset.code_hash, _hash(user.id, re.sub(r"\s", "", code), "reset:")):
+        reset.tries += 1
+        db.commit()
+        raise wrong
+    db.delete(reset)
+    return user
+
+
+def send_reset(email: str, username: str, code: str) -> bool:
+    return _send(email, f"{code} is your Stickmen Hub code",
+                 f"Your code to choose a new password for {username} on The Stickmen Hub is {code}\n\n"
+                 f"It works for {config.EMAIL_CODE_MINUTES} minutes. Don't share it with anyone.\n\n"
+                 "If you didn't ask for this, you can ignore this email. Your password stays the same.")
+
+
 def send_code(email: str, code: str) -> bool:
-    text = (f"Your code for The Stickmen Hub is {code}\n\n"
+    return _send(email, f"{code} is your Stickmen Hub code",
+            f"Your code for The Stickmen Hub is {code}\n\n"
             f"Type it in on the site to verify your email. It works for {config.EMAIL_CODE_MINUTES} minutes.\n\n"
             "If you didn't sign up, you can ignore this email.")
+
+
+def _send(email: str, subject: str, text: str) -> bool:
     req = urllib.request.Request(
         "https://api.resend.com/emails", method="POST",
         data=json.dumps({"from": config.EMAIL_FROM, "to": [email],
-                         "subject": f"{code} is your Stickmen Hub code", "text": text}).encode(),
+                         "subject": subject, "text": text}).encode(),
         headers={"Authorization": f"Bearer {config.RESEND_API_KEY}", "Content-Type": "application/json",
                  "User-Agent": "stickmen-hub/1.0"})
     try:
@@ -119,8 +169,8 @@ def send_code(email: str, code: str) -> bool:
             why = str(json.loads(e.read(2000)).get("message", ""))   # says e.g. that the domain isn't verified
         except (ValueError, AttributeError, OSError):
             why = ""
-        log.error("verification email not sent: %s %s", e, why.replace(email, "<address>"))
+        log.error("email not sent: %s %s", e, why.replace(email, "<address>"))
         return False
     except Exception as e:  # noqa: BLE001 — signing up must work even when the email service doesn't
-        log.error("verification email not sent: %s", e)
+        log.error("email not sent: %s", e)
         return False

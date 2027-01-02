@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reports - The Stickmen Hub</title>
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/shared/pages.css">
+<style>
+input,button{font:inherit;min-height:44px;padding:0 14px;border:2px solid #243a5e;border-radius:12px;background:#fff;color:#243a5e}
+button{cursor:pointer;margin:6px 6px 0 0}.p{padding:14px 0;border-top:1px solid #c9d3e6;overflow-wrap:anywhere}.p b{font-size:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Reports</h1>
+  <form id="f"><input id="key" type="password" aria-label="Admin key" placeholder="Admin key" autocomplete="off"> <button>Open</button></form>
+  <p id="msg" role="status"></p>
+  <div id="list"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let key = sessionStorage.getItem('adminKey') || '';
+async function call(path, body) {
+  const r = await fetch('/api/admin/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).catch(() => null);
+  const d = r && await r.json().catch(() => null);
+  if (!r || !r.ok) { $('msg').textContent = !r ? "Can't reach the server." : r.status === 404 && !body ? 'This page is switched off. Set ADMIN_KEY in Railway first.' : (d && d.detail) || 'Something went wrong.'; return; }
+  sessionStorage.setItem('adminKey', key); $('f').hidden = true;
+  draw(d);
+}
+function draw(people) {
+  $('msg').textContent = people.length ? '' : 'No reports. All good!';
+  $('list').replaceChildren(...people.map((p) => {
+    const box = document.createElement('div'); box.className = 'p';
+    const name = document.createElement('b'); name.textContent = p.username;
+    const n = p.reports.name || 0, c = p.reports.cheating || 0;
+    const info = document.createElement('div');
+    info.textContent = `Reported for their name: ${n}. For cheating: ${c}.` + (p.blocked ? ' Blocked.' : p.hidden ? ' Shown to others as "Player".' : '');
+    box.append(name, info);
+    const acts = p.blocked ? [['unblock', 'Unblock']] : [['keep', 'Nothing wrong'], ...(p.hidden ? [] : [['hide', 'Hide the name']]), ['block', 'Block the player']];
+    for (const [a, label] of acts) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => call('player', { id: p.id, action: a }); box.append(b); }
+    return box;
+  }));
+}
+$('f').onsubmit = (e) => { e.preventDefault(); key = $('key').value.trim(); call('reports'); };
+if (key) call('reports');
+</script>
+</body>
+</html>
