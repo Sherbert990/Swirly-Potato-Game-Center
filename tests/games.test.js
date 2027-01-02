@@ -81,3 +81,12 @@ test('the hub and every game show the logo in the browser tab', () => {
     assert.ok(m && fs.existsSync(path.join(ROOT, m[1])), `${f} has no working tab icon`);
   }
 });
+
+test('no page shows a scroll bar', () => {
+  const pages = ['index.html', 'games/_template/index.html', ...catalog.games.map((g) => g.play.split('?')[0].replace(/^\//, ''))];
+  for (const f of pages) {
+    const css = read(f) + (f.includes('lavender-leap') ? read('games/lavender-leap/styles.css') : '');
+    assert.match(css, /\*\{scrollbar-width:none\}\*::-webkit-scrollbar\{display:none\}/, f);
+  }
+  for (const f of ['index.html', 'shared/gamecenter.js', 'shared/startscreen.js']) assert.doesNotMatch(read(f), /scrollbar-width:\s*(thin|auto)/, f);
+});

@@ -1,3 +1,5 @@
+/* No scroll bars: scroll with the wheel, a finger, or by holding the mouse and dragging (shared/gamecenter.js). */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 :root {
   color-scheme: light;
   /* Chrome tokens mirror the hub (the north star) so menus, auth, store,
