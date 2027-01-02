@@ -303,8 +303,8 @@
     if (!actx){ try {
       actx = GameCenter.audio();   // shared context, unlocked on the first tap
       if (!actx) return null;
-      sfxBus = actx.createGain(); sfxBus.gain.value = 0.75; sfxBus.connect(actx.destination);
-      musicBus = actx.createGain(); musicBus.gain.value = 0.16; musicBus.connect(actx.destination);
+      sfxBus = actx.createGain(); sfxBus.gain.value = 0.6; sfxBus.connect(actx.destination);
+      musicBus = actx.createGain(); musicBus.gain.value = 0.1; musicBus.connect(actx.destination);
     } catch(e){ actx = null; return null; } }
     GameCenter.audio();   // resume if the page was backgrounded
     return actx;
@@ -319,21 +319,14 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
   }
-  function noiseHit(dur, gain){
-    const a = ac(); if (!a) return;
-    const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
-    for (let i=0;i<n;i++) d[i] = (Math.random()*2-1) * (1 - i/n);
-    const s = a.createBufferSource(); s.buffer = buf;
-    const g = a.createGain(); g.gain.value = gain;
-    s.connect(g); g.connect(sfxBus); s.start();
-  }
-  // Softer palette: gentle sine/triangle tones at roughly half the old level.
+  // Soft sine tones only. These play over and over in a run, so keep them low and quiet,
+  // and keep noise bursts out: the old crash had one, and it sounded like static.
   const SFX = {
-    reverse(){ blip(300, 0.045, 'sine', 0.03, 380); },
-    score(n){ blip(480 + Math.min(n,14)*22, 0.09, 'sine', 0.05); },
-    level(){ [523,659,784].forEach((f,i) => setTimeout(() => blip(f, 0.15, 'triangle', 0.05), i*90)); },
-    shield(){ blip(210, 0.16, 'triangle', 0.06, 110); },
-    die(){ blip(300, 0.40, 'triangle', 0.07, 80); noiseHit(0.18, 0.05); },
+    reverse(){ blip(260, 0.06, 'sine', 0.025, 310); },
+    score(n){ blip(392 + Math.min(n,14)*14, 0.12, 'sine', 0.04); },
+    level(){ [523,659,784].forEach((f,i) => setTimeout(() => blip(f, 0.2, 'sine', 0.045), i*90)); },
+    shield(){ blip(230, 0.2, 'sine', 0.06, 140); },
+    die(){ blip(280, 0.45, 'sine', 0.06, 130); },
   };
   function haptic(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
 
