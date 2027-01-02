@@ -57,7 +57,8 @@ jobs:
         timeout-minutes: 8
         run: |
           xcrun simctl list devices available | tee devices.txt
-          ID=$(grep -E "^ +${{ matrix.kind }}" devices.txt | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          # The smallest one there is: fewer pixels to draw keeps the simulator from stalling.
+          ID=$( (grep -E "^ +(iPhone [0-9]+e|iPad mini)" devices.txt; cat devices.txt) | grep -E "^ +${{ matrix.kind }}" | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
           echo "ID=$ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID"
@@ -65,16 +66,22 @@ jobs:
         timeout-minutes: 14
         run: |
           # macOS has no timeout command; a simulator that stops answering must not hold the job.
+          # The walk runs on the side, so that even a command that can't be stopped doesn't hold us.
+          mkdir -p shots
+          cat > walk.sh <<'SH'
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           APP=$(find app/ios/App/build/Build/Products -maxdepth 2 -name '*.app' | head -1)
-          mkdir -p shots
           date; lim 200 xcrun simctl install "$ID" "$APP"
           date; lim 60 xcrun simctl launch "$ID" org.crumbquest.stickmenhub
           for i in $(seq -w 1 30); do
             sleep 3
-            lim 15 xcrun simctl io "$ID" screenshot "shots/${{ matrix.kind }}-$i.png" > shot.log 2>&1 || { echo "picture $i failed"; tail -2 shot.log; }
+            lim 15 xcrun simctl io "$ID" screenshot "shots/$KIND-$i.png" > shot.log 2>&1 || { echo "picture $i failed"; tail -2 shot.log; }
           done
-          date; ls shots
+          date; touch walked
+          SH
+          KIND=${{ matrix.kind }} nohup bash walk.sh > walk.log 2>&1 < /dev/null &
+          for i in $(seq 1 110); do [ -f walked ] && break; sleep 5; done
+          cat walk.log; ls shots; [ -f walked ]
       - name: Print the pictures as one small sheet
         if: always()
         run: |
