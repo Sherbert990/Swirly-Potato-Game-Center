@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session as OrmSession
 
 from . import config
-from .db import get_db
+from .db import Base, get_db
 from .models import User, Session as DbSession
 
 BCRYPT_MAX = 72  # bcrypt silently truncates beyond 72 bytes; reject loudly instead.
@@ -50,6 +50,17 @@ def destroy_session(db: OrmSession, token: str) -> None:
     if s:
         db.delete(s)
         db.commit()
+
+
+def delete_account(db: OrmSession, user: User) -> None:
+    """Remove a player and every row that belongs to them, in one commit. The tables are
+    found by their foreign key to users, so a table added later is covered too."""
+    for table in reversed(Base.metadata.sorted_tables):
+        for col in table.columns:
+            if col.references(User.__table__.c.id):
+                db.execute(table.delete().where(col == user.id))
+    db.delete(user)
+    db.commit()
 
 
 def set_session_cookie(resp: Response, token: str) -> None:

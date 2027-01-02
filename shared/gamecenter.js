@@ -132,7 +132,7 @@
     if (p === '/api/achievements') return no('Create an account to earn achievements.');
     return null;
   }
-  const AUTH_CALLS = ['/api/login', '/api/register', '/api/logout', '/api/claim'];
+  const AUTH_CALLS = ['/api/login', '/api/register', '/api/logout', '/api/claim', '/api/account/delete'];
   function setGuest(on) {
     isGuest = on;
     store(FLAG_KEY, on ? '1' : null);
@@ -155,7 +155,7 @@
       if (a) return a;
     }
     const r = await send(path, method, body);
-    if (AUTH_CALLS.indexOf(p) >= 0) { if (r.ok && p !== '/api/claim') { visit.set('gc:guest:chosen', null); if (p !== '/api/logout') setGuest(false); } return r; }
+    if (AUTH_CALLS.indexOf(p) >= 0) { if (r.ok && p !== '/api/claim') { visit.set('gc:guest:chosen', null); if (p !== '/api/logout' && p !== '/api/account/delete') setGuest(false); } return r; }
     if (r.ok) {
       if (p === '/api/me') setGuest(false);
       if (p === '/api/me' && r.data.email && r.data.email.locked && location.pathname.indexOf('/games/') === 0) {
@@ -191,6 +191,16 @@
         localStorage.setItem(to, localStorage.getItem(k));
         localStorage.removeItem(k);
       });
+    } catch (e) {}
+  }
+  // After an account is deleted: what this device saved under its name. Progress that
+  // isn't kept per account (Echo, Archery Range, Orbit Dodge) belongs to the device and stays.
+  function forgetSaves(name) {
+    const mine = 'gc:pref:' + name + ':';
+    try { Object.keys(localStorage).forEach((k) => { if (k.indexOf(mine) === 0 || k === 'genesis_save_' + name) localStorage.removeItem(k); }); } catch (e) {}
+    try {
+      const t = JSON.parse(localStorage.getItem('llod_timetrial'));   // Lavender Leap: {username: runs}
+      if (t && Object.prototype.hasOwnProperty.call(t, name)) { delete t[name]; localStorage.setItem('llod_timetrial', JSON.stringify(t)); }
     } catch (e) {}
   }
   async function claimGuestRuns(name) {
@@ -255,6 +265,11 @@
     register: (body) => request('/api/register', 'POST', body),          // {username,password,avatar,over13,email}
     login: (body) => request('/api/login', 'POST', body),                // {username,password}
     logout: () => request('/api/logout', 'POST', {}),
+    deleteAccount: async (password) => {                                 // for good: the player and all their data
+      const r = await request('/api/account/delete', 'POST', { password });
+      if (r.ok) forgetSaves(r.data.username);
+      return r;
+    },
     me: () => request('/api/me', 'GET'),
     signupOptions: () => request('/api/signup-options', 'GET'),          // {email: sign-up asks under 13 or not, and an email from 13 up}
     sendEmailCode: (email) => request('/api/email/send', 'POST', { email }),   // email only to correct it
