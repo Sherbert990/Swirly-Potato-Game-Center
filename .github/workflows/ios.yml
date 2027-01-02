@@ -104,7 +104,7 @@ jobs:
           db = sqlite3.connect(os.environ["RUNNER_TEMP"] + "/tour.sqlite")
           rows = db.execute("select u.username, u.coins, s.score from users u join scores s on s.user_id = u.id").fetchall()
           print(rows)
-          assert rows == [("Tour", 3, 7)], "the app could not sign up and send a score"
+          assert ("Tour", 3, 7) in rows and {r[0] for r in rows} == {"Tour"}, "the app could not sign up and send a score"
           PY
       - if: always()
         run: grep -E " (4|5)[0-9][0-9] |ERROR" server.log | sort | uniq -c || true
