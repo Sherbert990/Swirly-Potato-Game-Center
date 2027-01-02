@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from ..db import get_db
 from ..models import User, Avatar, UserAvatar, UserPfp
-from .. import auth, config, emails
+from .. import auth, config, emails, invites
 from ._common import public_user, me_payload
 
 router = APIRouter(prefix="/api")
@@ -34,6 +34,7 @@ class RegisterBody(BaseModel):
     username: str
     password: str
     avatar: Optional[str] = None  # avatarKey
+    invite: Optional[str] = None  # code from a friend's invite link
     # Both only matter when config.email_on(): everyone says whether they are 13, and 13 and up give an email.
     over13: Optional[bool] = None  # never stored
     email: Optional[str] = None
@@ -102,6 +103,8 @@ def register(body: RegisterBody, response: Response, tasks: BackgroundTasks, db:
     user = User(username=name, username_key=key, password_hash=password_hash,
                 current_avatar_key=avatar_key)
     db.add(user)
+    db.flush()
+    pack = invites.redeem(db, user, body.invite)
     db.commit()
     db.refresh(user)
     if email:
@@ -109,7 +112,7 @@ def register(body: RegisterBody, response: Response, tasks: BackgroundTasks, db:
 
     token = auth.create_session(db, user.id)
     auth.set_session_cookie(response, token)
-    return me_payload(db, user)
+    return {**me_payload(db, user), "starterPack": pack}   # null unless they came from an invite
 
 
 @router.post("/login")

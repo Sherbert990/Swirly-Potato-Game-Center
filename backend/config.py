@@ -71,3 +71,17 @@ SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "").strip()
 
 def email_on() -> bool:
     return bool(RESEND_API_KEY and EMAIL_FROM)
+
+
+# Friend invites (backend/invites.py). Change the reward or the pack here; the screens read
+# both from the server. Pack keys are store keys from shared/catalog.json.
+INVITE_COINS = 500            # to the player whose link was used, for each friend who confirms their email
+INVITE_GAMES = 3              # friends under 13 give no email: paid once they finish this many games
+STARTER_PACK = {              # to the new player who came in on a link
+    "coins": 100,
+    "items": {"extra_life": 3, "revive": 3, "arch_golden_arrow": 3, "orbit_revive": 3},
+    "avatars": ["dld-nova"],
+}
+STARTER_PACK_MODES = {        # where each item works: its Play button starts this mode
+    "extra_life": "Hard Mode", "revive": "Classic", "arch_golden_arrow": "Levels", "orbit_revive": "Infinity",
+}

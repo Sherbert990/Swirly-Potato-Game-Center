@@ -16,6 +16,7 @@ from sqlalchemy.exc import OperationalError
 
 from .routes.auth_routes import router as auth_router
 from .routes.game_routes import router as game_router
+from .routes.invite_routes import router as invite_router
 
 REPO = Path(__file__).resolve().parent.parent
 log = logging.getLogger("stickmenhub")
@@ -58,6 +59,7 @@ def _init_db():
 # --- API first ---
 app.include_router(auth_router)
 app.include_router(game_router)
+app.include_router(invite_router)
 
 
 # --- clean error contract (T8): named statuses, never a bare 500, never swallow ---

@@ -14,7 +14,7 @@ from typing import Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session as OrmSession
 
-from . import config
+from . import config, invites
 from .auth import _now
 from .models import UserEmail
 
@@ -86,6 +86,7 @@ def verify(db: OrmSession, user_id: int, code: str) -> None:
         raise HTTPException(status_code=422, detail="That code isn't right")
     row.verified_at = _now()
     row.code_hash = None
+    invites.friend_verified(db, user_id, row.email)   # an invited friend: their inviter gets paid
     db.commit()
 
 
