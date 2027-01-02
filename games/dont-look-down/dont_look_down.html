@@ -1023,6 +1023,7 @@ function endJoy(e) {
 }
 
 wrapper.addEventListener('touchstart', e => {
+  if (!game || !game.alive) return;   // not climbing: let taps reach Play again and the tabs
   const r = wrapper.getBoundingClientRect();
   for (const t of e.changedTouches) {
     if (joyId !== null) continue;

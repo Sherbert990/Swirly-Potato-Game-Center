@@ -810,7 +810,7 @@
   function winLevel(){
     running = false; sfx.win();
     // Best-effort: record caves-cleared on the shared leaderboard + a few coins.
-    if (gc) { try { gc.bank(level, 3); } catch(e){} }   // caves-cleared board + a few coins
+    if (gc) { try { gc.bank(level, 3, '', level < MAX_LEVEL); } catch(e){} }   // caves-cleared board + a few coins
     markCleared(level);
     const last = level >= MAX_LEVEL;
     const sub = mode==='collect'
@@ -830,6 +830,7 @@
     big.textContent = 'THE DARK WON'; big.classList.remove('win'); big.classList.add('lose');
     document.getElementById('overSub').textContent = `you reached cave ${level}`;
     document.getElementById('over').classList.remove('hidden');
+    GameCenter.guest.ask();
   }
   function endCoinRush(){
     running = false; sfx.win();
@@ -921,7 +922,7 @@
   }
   function syncPulseLabel(){ $('pulseToggle').textContent = 'Pulse: ' + (pulseAuto() ? 'Auto' : 'Manual'); }
   $('pulseToggle').onclick = ()=>{ localStorage.setItem('echoPulse', pulseAuto() ? 'manual' : 'auto'); syncPulseLabel(); };
-  $('menuBtn').onclick = showStart;
+  $('menuBtn').onclick = ()=>{ const midRun = running; showStart(); if(midRun) GameCenter.guest.ask(); };
   $('toMenu').onclick = showStart;
   $('lsBack').onclick = showStart;
 

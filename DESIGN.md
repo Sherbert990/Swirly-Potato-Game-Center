@@ -157,8 +157,8 @@ draws everything below from `catalog.json` + `GET /api/home`:
   50 XP an achievement.
 - **Guests** (plan step 5): the sign-in page comes first, with "Play as a guest" on it, once
   per visit. `gamecenter.js` then answers the account calls from the device, so games need
-  no guest code: scores wait in localStorage, there are no coins, and each run offers
-  "Save this score?". Signing up moves the scores over (`POST /api/claim`: normal caps, no
+  no guest code: scores wait in localStorage, there are no coins, and every finished run asks
+  "Save this score?" in the middle of the screen. A bank mid-run passes `playing`, so it doesn't. Signing up moves the scores over (`POST /api/claim`: normal caps, no
   coins, 50 runs, 30 days). Signing in to an existing account asks first.
 - **Friend invites** (`shared/invite.js`, `backend/invites.py`): a player's link is
   `/?invite=<code>`. The page it opens has no guest button, and the code waits on the friend's

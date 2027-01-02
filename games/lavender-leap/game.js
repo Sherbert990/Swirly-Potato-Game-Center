@@ -1270,12 +1270,12 @@ function runSlugAndScore() {
 // Flush this run to the server: credits collected coins AND records the score on the
 // mode's leaderboard. One submit per boundary (the server rate-limits rapid posts).
 // Pass force=true to record a score even when no coins were collected.
-async function commitRun(force = false) {
+async function commitRun(force = false, playing = false) {
   if (!gc) return;
   if (runCoins <= 0 && !force) return;
   const { slug, score } = runSlugAndScore();
   const coins = runCoins; runCoins = 0;
-  const r = await hub.bank(score | 0, coins, slug);   // board override -> the mode's leaderboard
+  const r = await hub.bank(score | 0, coins, slug, playing);   // board override -> the mode's leaderboard
   if (!(r && r.ok)) runCoins += coins;                // submit failed — keep coins for next boundary
   updateCoinHud();                                     // (applyUser runs via hub.onWallet on success)
   return r;
@@ -1604,6 +1604,7 @@ const start = GameCenter.startScreen({
 function showStart() {
   const cameFromGame = world.running;  // capture before stopLoop clears it
   stopLoop();
+  if (cameFromGame && runCoins <= 0) GameCenter.guest.ask();
   commitRun();  // flush coins collected this run to the wallet
   updateCoinHud();
   let best = 0;
@@ -1862,6 +1863,9 @@ visitStoreBtn.addEventListener("click", () => GameCenter.openStore("lavender-lea
 
 // Shared store integration: pause a live run while shopping, refresh wallet/skin
 // when it closes, and keep coins live as purchases happen.
+let askWasRunning = false;   // the same while a guest is asked to save a score
+window.addEventListener("gc:askopen", () => { askWasRunning = askWasRunning || world.running; if (world.running) stopLoop(); });
+window.addEventListener("gc:askclose", () => { if (askWasRunning) { askWasRunning = false; resumeGame(); } });
 let storeWasRunning = false;
 window.addEventListener("gc:storeopen", async () => {
   storeWasRunning = world.running;
@@ -1869,7 +1873,7 @@ window.addEventListener("gc:storeopen", async () => {
   // Flush coins collected this run into the wallet so they show up — and are
   // spendable — in the store, then nudge the store to refresh its balance.
   if (runCoins > 0) {
-    await commitRun();
+    await commitRun(false, true);
     window.dispatchEvent(new CustomEvent("gc:wallet", { detail: gc }));
   }
 });
