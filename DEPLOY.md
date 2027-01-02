@@ -57,3 +57,12 @@ packed into the app, so a website change reaches it only with a new app version.
   `capacitor://localhost`, so it uses a token instead (`auth.sign_in`, `APP_ORIGINS`).
   Raise `APP_MIN_VERSION` to make older apps ask for an update (`APP_STORE_URL` is the link).
 - Keep prod creds ONLY in Railway Variables — never in the repo.
+
+## Changing the website's address
+
+1. Add the new domain in Railway and its DNS records, and check that the new address opens the game.
+2. Set `MOVED_TO` in Railway to the new address (`https://...`, no slash at the end). Pages on the
+   old addresses (`OLD_HOSTS` in `backend/config.py`) then send players over, with guest scores and
+   progress (`moving.html` to `moved.html`). Players with accounts sign in again.
+3. Keep the old domain in Railway and in DNS for as long as players may still come by it. Removing
+   `MOVED_TO` undoes the move.

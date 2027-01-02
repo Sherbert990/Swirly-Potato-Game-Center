@@ -4,7 +4,7 @@
 //  - /privacy and /support become files, since there is no server to answer those addresses
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'www');
-const SERVER = process.env.GC_SERVER || 'https://swirly-potato.charlottexue.com';
+const SERVER = process.env.GC_SERVER || 'https://stickmenhub.charlottexue.com';
 const { version } = require('./package.json');
 
 function page(html, file) {
