@@ -12,10 +12,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iPhone, iPad]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,36 +53,42 @@ jobs:
           xcodebuild -version
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*App/|BUILD" || { tail -40 build.log; exit 1; }
-      - name: Walk through it on an iPhone and an iPad
+      - name: Start the simulator
+        timeout-minutes: 8
         run: |
+          xcrun simctl list devices available | tee devices.txt
+          ID=$(grep -E "^ +${{ matrix.kind }}" devices.txt | head -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID"
+      - name: Walk through the app
+        timeout-minutes: 6
+        run: |
+          # macOS has no timeout command; a simulator that stops answering must not hold the job.
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           APP=$(find app/ios/App/build/Build/Products -maxdepth 2 -name '*.app' | head -1)
-          xcrun simctl list devices available > devices.txt
           mkdir -p shots
-          for kind in iPhone iPad; do
-            ID=$(grep -E "^ +$kind" devices.txt | head -1 | grep -oE '[0-9A-F-]{36}')
-            grep "$ID" devices.txt
-            xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
-            xcrun simctl install "$ID" "$APP"
-            xcrun simctl launch "$ID" org.crumbquest.stickmenhub
-            for i in $(seq -w 1 24); do sleep 3; xcrun simctl io "$ID" screenshot "shots/$kind-$i.png" > /dev/null 2>&1; done
-            xcrun simctl shutdown "$ID"
-            python - <<'PY'
+          date; lim 90 xcrun simctl install "$ID" "$APP"
+          date; lim 60 xcrun simctl launch "$ID" org.crumbquest.stickmenhub
+          for i in $(seq -w 1 24); do
+            sleep 3
+            lim 15 xcrun simctl io "$ID" screenshot "shots/${{ matrix.kind }}-$i.png" > shot.log 2>&1 || { echo "picture $i failed"; tail -2 shot.log; }
+          done
+          date; ls shots
+      - name: Check that it signed up and sent a score
+        run: |
+          python - <<'PY'
           import os, sqlite3
           db = sqlite3.connect(os.environ["RUNNER_TEMP"] + "/tour.sqlite")
           rows = db.execute("select u.username, u.coins, s.score from users u join scores s on s.user_id = u.id").fetchall()
           print(rows)
           assert rows == [("Tour", 3, 7)], "the app could not sign up and send a score"
-          db.execute("pragma foreign_keys = off")
-          for t in ("scores", "sessions", "game_plays", "user_daily", "user_achievements", "users"):
-              db.execute(f"delete from {t}")
-          db.commit()
           PY
-          done
       - if: always()
         run: grep -E " (4|5)[0-9][0-9] |ERROR" server.log | sort | uniq -c || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shots
+          name: shots-${{ matrix.kind }}
           path: shots
           retention-days: 7
