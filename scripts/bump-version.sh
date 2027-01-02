@@ -2,7 +2,7 @@
 # Bump the app version in version.json.
 #
 # Scheme: YYYY.MM.DD.NN
-#   - YYYY.MM.DD is today's date.
+#   - YYYY.MM.DD is today's date in Pacific time, where Leo is (cloud machines run on UTC).
 #   - NN is a 2-digit counter that increments on each bump within the same day.
 #   - When the date changes, NN resets to 01.
 #
@@ -12,7 +12,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FILE="$ROOT/version.json"
-TODAY="$(date +%Y.%m.%d)"
+TODAY="$(TZ=America/Los_Angeles date +%Y.%m.%d)"
 
 current=""
 if [ -f "$FILE" ]; then
@@ -22,6 +22,9 @@ fi
 
 cur_date="${current%.*}"   # everything before the last dot
 cur_num="${current##*.}"   # the last segment
+
+# Never go backwards: if the current version is dated ahead of today, keep its date.
+if [[ "$cur_date" > "$TODAY" ]]; then TODAY="$cur_date"; fi
 
 if [ "$cur_date" = "$TODAY" ] && [[ "$cur_num" =~ ^[0-9]+$ ]]; then
   next_num=$((10#$cur_num + 1))
