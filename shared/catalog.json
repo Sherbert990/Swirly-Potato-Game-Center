@@ -229,8 +229,8 @@
     {
       "slug": "orbit-dodge",
       "name": "Orbit Dodge",
-      "cover": "/design/hub/orbit-dodge-cover.svg",
-      "scene": "/design/hub/orbit-dodge-scene.svg",
+      "cover": "/design/hub/orbit-dodge-scene.jpg",
+      "scene": "/design/hub/orbit-dodge-scene.jpg",
       "demo": "/design/hub/demo/orbit-dodge.mp4",
       "tag": "One tap",
       "blurb": "Circle the core and thread each closing ring through its gap. One tap reverses your spin. Every level closes in faster.",
