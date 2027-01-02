@@ -52,6 +52,10 @@ class CodeBody(BaseModel):
     code: str
 
 
+class DeleteBody(BaseModel):
+    password: str
+
+
 class ProfileBody(BaseModel):
     username: Optional[str] = None
     avatar: Optional[str] = None  # avatarKey
@@ -130,6 +134,21 @@ def logout(request: Request, response: Response, db: OrmSession = Depends(get_db
         auth.destroy_session(db, token)
     auth.clear_session_cookie(response)
     return {"ok": True}
+
+
+@router.post("/account/delete")
+def delete_account(body: DeleteBody, response: Response, user: User = Depends(auth.session_user),
+                   db: OrmSession = Depends(get_db)):
+    """session_user, not current_user: someone who never verified their email can still leave."""
+    name, key = user.username, user.username_key
+    _check_login_rate(key)
+    if not auth.verify_password(body.password, user.password_hash):
+        _record_login_fail(key)
+        raise HTTPException(status_code=403, detail="Wrong password")
+    auth.delete_account(db, user)
+    _login_fails.pop(key, None)
+    auth.clear_session_cookie(response)
+    return {"username": name}   # so the device can drop what it saved under this name
 
 
 @router.get("/me")

@@ -103,9 +103,10 @@ body.guest [data-signed],body:not(.guest) [data-guest]{display:none!important}
 #ageRow span{display:grid;place-items:center;min-height:44px;border:2px solid var(--line);border-radius:11px;font-size:15px;color:var(--ink)}
 #ageRow input:checked+span{border-color:var(--accent);background:var(--accent);color:#fff}#ageRow input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
 .verifyBar{display:flex;align-items:center;gap:12px;padding:10px 14px;font-weight:700}.verifyBar[hidden],#verifyModal [hidden]{display:none}
+#delModal .btn{background:#c0392b}#delModal .btn:disabled{opacity:.6}
 .verifyBar>i{font-size:22px;color:var(--accent)}.verifyBar span{flex:1}.verifyBar button{min-height:44px;border:none;cursor:pointer;font:700 15px/1 Nunito,sans-serif}
-#verifyInput{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
-#verifyText,#claimText{margin:0 0 14px;color:var(--muted);font-size:15px;line-height:1.45}
+#verifyInput,#delPass{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink)}
+#verifyText,#claimText,#delText{margin:0 0 14px;color:var(--muted);font-size:15px;line-height:1.45}
 .menu hr{border:none;border-top:1px solid var(--line);margin:6px 8px}
 /* featured game */
 .hero{position:relative;display:grid;grid-template-columns:1.25fr 1fr;gap:26px;padding:18px;min-height:380px}
@@ -309,6 +310,18 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <button type="button" class="linkbtn" id="verifyAgain">Send a new code</button>
     <button type="button" class="linkbtn" id="verifyChange"></button>
     <button type="button" class="linkbtn" id="verifyLogout">Log out</button>
+    <button type="button" class="linkbtn" id="verifyDelete">Delete my account</button>
+  </form>
+</div>
+
+<div id="delModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+  <form class="modalCard" id="delForm" novalidate>
+    <div class="modalHead"><span id="delTitle">Delete your account?</span></div>
+    <p id="delText">This deletes your name, scores, coins, items, picture and email for good. We can't bring them back. Enter your password to confirm.</p>
+    <input id="delPass" type="password" autocomplete="current-password" aria-label="Password">
+    <div class="err" id="delErr" role="alert"></div>
+    <button class="btn" id="delGo">Delete my account</button>
+    <button type="button" class="linkbtn" id="delNo">Keep my account</button>
   </form>
 </div>
 
@@ -524,7 +537,7 @@ function drawVerify(change){
   $('verifyGo').textContent = change ? 'Send code' : 'Verify';
   $('verifyAgain').hidden = change;
   $('verifyChange').textContent = change ? 'Back' : 'Use a different email';
-  $('verifyClose').hidden = toVerify.locked; $('verifyLogout').hidden = !toVerify.locked;
+  $('verifyClose').hidden = toVerify.locked; $('verifyLogout').hidden = $('verifyDelete').hidden = !toVerify.locked;
   $('verifyErr').textContent = '';
 }
 function openVerify(){ drawVerify(false); $('verifyModal').classList.remove('hidden'); $('verifyInput').focus(); }
@@ -551,6 +564,24 @@ $('verifyClose').onclick = closeVerify;
 $('verifyAgain').onclick = () => sendCode();
 $('verifyChange').onclick = () => drawVerify(!changing);
 $('verifyLogout').onclick = async () => { await GameCenter.logout(); closeVerify(); setVerify(null); boot(); };
+// ---- delete the account: from the profile, or from the verify box once the 7 days are up ----
+function openDelete(){ $('delPass').value = ''; $('delErr').textContent = ''; $('delModal').classList.remove('hidden'); $('delPass').focus(); }
+const closeDelete = () => $('delModal').classList.add('hidden');
+$('verifyDelete').onclick = openDelete;
+$('delNo').onclick = closeDelete;
+$('delForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!$('delPass').value){ $('delErr').textContent = 'Enter your password.'; return; }
+  $('delErr').textContent = '';
+  $('delGo').disabled = true;
+  const r = await GameCenter.deleteAccount($('delPass').value);
+  $('delGo').disabled = false;
+  if (!r.ok){ $('delErr').textContent = r.status === 401 ? 'You were signed out. Sign in again to delete your account.' : r.error; return; }
+  closeDelete(); closeVerify(); setVerify(null); $('profModal').classList.add('hidden');
+  myPfp = null; myAvatar = null;
+  toast('Your account was deleted.');
+  boot();
+};
 // Signed in to an account that already existed: the scores on this device may be someone else's, so ask.
 function offerGuestRuns(user){
   const n = GameCenter.guest.runs().length;
@@ -662,7 +693,9 @@ async function renderProfile(){
                 border:2px solid ${k === u.avatarKey ? 'var(--accent)' : 'transparent'};color:inherit">
          <canvas data-avcv="${k}" width="44" height="48" style="width:40px;height:44px"></canvas>
          <span style="font-size:10px;font-weight:700;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${names[k]||k}</span>
-       </button>`).join('') + `</div>`;
+       </button>`).join('') + `</div>
+     <button type="button" class="linkbtn" id="profDelete" style="min-height:44px;color:var(--err)">Delete my account</button>`;
+  $('profDelete').onclick = openDelete;
   if (!myPfp) drawAnyAvatar(u.avatarKey, $('profAv'));
   body.querySelectorAll('canvas[data-avcv]').forEach(cv => drawAnyAvatar(cv.getAttribute('data-avcv'), cv));
   body.querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {

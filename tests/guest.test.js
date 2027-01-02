@@ -94,3 +94,22 @@ test('the hub opens on the sign-in page, which has the guest button', () => {
   const html = read('index.html');
   assert.match(html, /id="authGuest"[^>]*>.*Play as a guest/); assert.match(html, /if \(!GameCenter\.guest\.chosen\(\)\) \{ showAuth\('login'\); return; \}/);
 });
+test('deleting an account clears only what this device saved under that name', async () => {
+  const seed = { 'gc:pref:Zoe:echoColor': 'red', genesis_save_Zoe: '{}', llod_timetrial: '{"Zoe":[{"levels":2}],"Max":[{"levels":5}]}',
+                 'gc:pref:Zoey:echoColor': 'blue', genesis_save_Max: '{}', 'echoProgress.v1': '{}' };
+  const { GC, window, server } = await boot({ account: { username: 'Zoe', coins: 0, items: {} }, seed });
+  const r = await GC.deleteAccount('secret1');
+  assert.ok(r.ok);
+  const left = Object.keys(window.localStorage);
+  for (const k of ['gc:pref:Zoe:echoColor', 'genesis_save_Zoe']) assert.ok(!left.includes(k), k);
+  for (const k of ['gc:pref:Zoey:echoColor', 'genesis_save_Max', 'echoProgress.v1']) assert.ok(left.includes(k), k);
+  assert.deepEqual(JSON.parse(window.localStorage.getItem('llod_timetrial')), { Max: [{ levels: 5 }] });
+  server.account = null;
+  assert.ok((await GC.me()).data.guest);
+});
+test('a delete that fails keeps the saves and the account', async () => {
+  const { GC, window } = await boot({ account: { username: 'Zoe' }, offline: true, seed: { genesis_save_Zoe: '{}' } });
+  const r = await GC.deleteAccount('secret1');
+  assert.equal(r.ok, false);
+  assert.equal(window.localStorage.getItem('genesis_save_Zoe'), '{}');
+});
