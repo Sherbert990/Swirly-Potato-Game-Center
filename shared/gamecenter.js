@@ -274,6 +274,8 @@
     signupOptions: () => request('/api/signup-options', 'GET'),          // {email: sign-up asks under 13 or not, and an email from 13 up}
     sendEmailCode: (email) => request('/api/email/send', 'POST', { email }),   // email only to correct it
     verifyEmail: (code) => request('/api/email/verify', 'POST', { code }),
+    forgotPassword: (username) => request('/api/password/forgot', 'POST', { username }),   // emails a code, if that account has a verified email
+    resetPassword: (body) => request('/api/password/reset', 'POST', body),                 // {username,code,password}; signs in
     home: () => request('/api/home', 'GET'),                             // {boards:[{board,best,plays,lastPlayed}], level}
     setProfile: (body) => request('/api/profile', 'POST', body),         // {username?,avatar?,showName?}
 
@@ -592,7 +594,7 @@
   & .w-close{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--gc-line);border-radius:13px;background:rgba(16,22,44,.6);color:var(--gc-ink);font-size:22px;display:flex;align-items:center;justify-content:center}
   & .w-main{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
   & .w-card{min-width:0;background:rgba(16,22,44,.8);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:12px}
-  & .w-scroll{overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
+  & .w-scroll{overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   & .w-seg{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:13px;border:1px solid var(--gc-line);background:var(--gc-chip);color:var(--gc-ink);font-size:15px;line-height:1.2}
   & .w-seg[aria-pressed="true"]{border-color:#ffd479;background:#ffd479;color:#2f260c}
   & .w-segs{display:flex;flex-wrap:wrap;gap:8px}
@@ -1204,12 +1206,67 @@
   }
   global.GameCenter.pageGame = () => { const g = pageGame(CATALOG); return g ? g.slug : null; };
 
+  // ---- Scroll by holding the mouse down and dragging. Nothing shows a scroll bar, so this is the
+  // mouse's way to move a list besides the wheel. Fingers already scroll on their own. ----
+  const DRAG_START = 6;                        // px moved before a press becomes a drag, not a click
+  function scrollerFor(el, axis) {             // nearest thing that can move that way, or null
+    const over = axis === 'x' ? 'overflowX' : 'overflowY';
+    const room = (e) => axis === 'x' ? e.scrollWidth - e.clientWidth > 1 : e.scrollHeight - e.clientHeight > 1;
+    const root = document.scrollingElement || document.documentElement;
+    for (; el && el !== document.body && el !== root; el = el.parentElement) {
+      const st = getComputedStyle(el);
+      if (/auto|scroll/.test(st[over]) && room(el)) return el;
+      if (st.position === 'fixed') return null;              // a pop-up never moves the page behind it
+    }
+    const locked = [document.documentElement, document.body].some((e) => /hidden|clip/.test(getComputedStyle(e)[over]));
+    return !locked && room(root) ? root : null;
+  }
+  function ownsDrag(el) {                      // sliders, typing and game areas use the drag themselves
+    if (el.closest('input,textarea,select,[contenteditable]')) return true;
+    for (; el && el !== document.body; el = el.parentElement) if (getComputedStyle(el).touchAction === 'none') return true;
+    return false;
+  }
+  function initDragScroll() {
+    let press = null, drag = null, eatClick = false;
+    const stop = () => {
+      if (drag) { drag.el.style.scrollSnapType = drag.snap; document.documentElement.style.userSelect = drag.select; }
+      press = drag = null;
+    };
+    window.addEventListener('pointerdown', (e) => {
+      stop(); eatClick = false;
+      if (e.pointerType !== 'mouse' || e.button !== 0 || e.defaultPrevented || !(e.target instanceof Element) || ownsDrag(e.target)) return;
+      press = { target: e.target, x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!press) return;
+      if (!(e.buttons & 1)) return stop();     // let go outside the window
+      const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      if (!drag) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_START) return;
+        const axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', el = scrollerFor(press.target, axis);
+        if (!el) return stop();
+        drag = { el, axis, from: axis === 'x' ? el.scrollLeft : el.scrollTop, snap: el.style.scrollSnapType, select: document.documentElement.style.userSelect };
+        el.style.scrollSnapType = 'none'; document.documentElement.style.userSelect = 'none';
+        const sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges();
+        eatClick = true;
+      }
+      if (drag.axis === 'x') drag.el.scrollLeft = drag.from - dx; else drag.el.scrollTop = drag.from - dy;
+    });
+    window.addEventListener('pointerup', () => { stop(); setTimeout(() => { eatClick = false; }, 0); });
+    window.addEventListener('pointercancel', stop);
+    window.addEventListener('dragstart', (e) => { if (press) e.preventDefault(); });   // don't pick up a picture or link instead
+    window.addEventListener('click', (e) => {  // letting go after a drag must not press the button underneath
+      if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
+
   function initChrome() {
     loadCatalog().then(applyGameTheme);
     injectAssets();
     applyTheme();            // honor saved theme on every page (hub + games)
     injectHomeButton();
     injectSettingsButton();
+    initDragScroll();
   }
   if (document.body) initChrome();
   else document.addEventListener('DOMContentLoaded', initChrome);

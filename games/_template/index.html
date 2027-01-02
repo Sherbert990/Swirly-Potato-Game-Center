@@ -22,6 +22,8 @@
   the Home button, and theming — is provided by /shared/gamecenter.js. Don't re-implement it.
 -->
 <style>
+/* No scroll bars: scroll with the wheel, a finger, or by holding the mouse and dragging (shared/gamecenter.js). */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
   *{box-sizing:border-box} html,body{margin:0;height:100%}
   body{font-family:Nunito,system-ui,sans-serif;background:var(--gc-plate-bg,#eef4fb);color:var(--gc-ink,#243a5e);
        display:flex;align-items:center;justify-content:center}
