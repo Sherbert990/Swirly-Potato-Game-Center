@@ -73,8 +73,8 @@ jobs:
           APP=$(find app/ios/App/build/Build/Products -maxdepth 2 -name '*.app' | head -1)
           date; lim 200 xcrun simctl install "$ID" "$APP"
           date; lim 60 xcrun simctl launch "$ID" org.crumbquest.stickmenhub
-          for i in $(seq -w 1 30); do
-            sleep 3
+          for i in $(seq -w 1 22); do
+            sleep 5
             lim 15 xcrun simctl io "$ID" screenshot "shots/$KIND-$i.png" > shot.log 2>&1 || { echo "picture $i failed"; tail -2 shot.log; }
           done
           date; touch walked
