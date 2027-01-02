@@ -39,7 +39,8 @@ def fill(client, db, name):
                 m.Invite(friend_id=friend.id, inviter_id=u.id, created_at=now)])
     db.add_all([m.PlayerReport(reporter_id=u.id, target_id=friend.id, reason="name", created_at=now),
                 m.PlayerReport(reporter_id=friend.id, target_id=u.id, reason="name", created_at=now),
-                m.PlayerStatus(user_id=u.id)])
+                m.PlayerStatus(user_id=u.id),
+                m.PasswordReset(user_id=u.id, code_hash="x", expires_at=now)])
     db.commit()
     got = rows(db, u.id)
     assert all(got.values()), f"a table with player data isn't covered by this test: {got}"

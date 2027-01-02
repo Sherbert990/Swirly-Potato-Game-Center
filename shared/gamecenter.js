@@ -274,6 +274,8 @@
     signupOptions: () => request('/api/signup-options', 'GET'),          // {email: sign-up asks under 13 or not, and an email from 13 up}
     sendEmailCode: (email) => request('/api/email/send', 'POST', { email }),   // email only to correct it
     verifyEmail: (code) => request('/api/email/verify', 'POST', { code }),
+    forgotPassword: (username) => request('/api/password/forgot', 'POST', { username }),   // emails a code, if that account has a verified email
+    resetPassword: (body) => request('/api/password/reset', 'POST', body),                 // {username,code,password}; signs in
     home: () => request('/api/home', 'GET'),                             // {boards:[{board,best,plays,lastPlayed}], level}
     setProfile: (body) => request('/api/profile', 'POST', body),         // {username?,avatar?,showName?}
 

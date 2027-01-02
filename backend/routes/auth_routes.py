@@ -7,8 +7,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel
 from sqlalchemy.orm import Session as OrmSession
 
-from ..db import get_db
-from ..models import User, Avatar, UserAvatar, UserPfp
+from ..db import SessionLocal, get_db
+from ..models import User, Avatar, Session, UserAvatar, UserPfp
 from .. import auth, config, emails, invites, moderation, names
 from ._common import public_user, me_payload
 
@@ -51,6 +51,16 @@ class EmailBody(BaseModel):
 
 class CodeBody(BaseModel):
     code: str
+
+
+class ForgotBody(BaseModel):
+    username: str
+
+
+class ResetBody(BaseModel):
+    username: str
+    code: str
+    password: str
 
 
 class DeleteBody(BaseModel):
@@ -190,6 +200,40 @@ def email_send(body: EmailBody, user: User = Depends(auth.session_user), db: Orm
 def email_verify(body: CodeBody, user: User = Depends(auth.session_user), db: OrmSession = Depends(get_db)):
     emails.verify(db, user.id, body.code)
     return {"email": emails.status(db, user.id)}
+
+
+def _send_reset(key: str) -> None:
+    with SessionLocal() as db:
+        found = emails.start_reset(db, key)
+    if found:
+        emails.send_reset(*found)
+
+
+@router.post("/password/forgot")
+def password_forgot(body: ForgotBody, tasks: BackgroundTasks):
+    """Says the same, equally fast, whether or not that name has an account with an email."""
+    if not config.email_on():
+        raise HTTPException(status_code=409, detail="We can't send emails right now")
+    key = body.username.strip().lower()[:32]
+    emails.check_reset_rate(key)
+    tasks.add_task(_send_reset, key)
+    return {"ok": True}
+
+
+@router.post("/password/reset")
+def password_reset(body: ResetBody, response: Response, db: OrmSession = Depends(get_db)):
+    _validate_password(body.password)
+    password_hash = auth.hash_password(body.password)
+    key = body.username.strip().lower()
+    user = emails.finish_reset(db, key, body.code)
+    user.password_hash = password_hash
+    db.query(Session).filter_by(user_id=user.id).delete(synchronize_session=False)   # signed out everywhere else
+    db.commit()
+    _login_fails.pop(key, None)
+    if moderation.is_blocked(db, user.id):
+        raise HTTPException(status_code=403, detail="This account is blocked. The support page says how to reach us")
+    auth.set_session_cookie(response, auth.create_session(db, user.id))
+    return me_payload(db, user)
 
 
 @router.post("/profile")
