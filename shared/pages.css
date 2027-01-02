@@ -1,0 +1,10 @@
+/* Plain reading pages: /privacy and /support. */
+*{box-sizing:border-box}
+body{margin:0;background:#bfe3f7;color:#243a5e;font:600 17px/1.6 Nunito,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:#fff8ea;min-height:100vh}
+h1,h2{font-family:Fredoka,sans-serif;line-height:1.25}
+h1{font-size:34px;margin:12px 0 4px}h2{font-size:22px;margin:32px 0 6px}
+p{margin:8px 0}ul{margin:8px 0;padding-left:22px}li{margin:8px 0}
+a{color:#7d2ae8}.back{display:inline-flex;align-items:center;min-height:44px}
+.date{color:#5a6b86;font-size:15px}.lead{font-size:19px}
+[hidden]{display:none}

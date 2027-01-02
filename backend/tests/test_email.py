@@ -133,3 +133,15 @@ def test_email_failure_is_reported_on_resend(client, outbox, monkeypatch):
     monkeypatch.setattr(config, "EMAIL_RESEND_SEC", 0)
     monkeypatch.setattr(emails, "send_code", lambda *a: False)
     assert client.post("/api/email/send", json={}).status_code == 502
+
+
+def test_a_refused_email_logs_the_reason_but_not_the_address(monkeypatch, caplog):
+    import io
+    import urllib.error
+    from backend import emails
+
+    def refuse(*a, **k):
+        raise urllib.error.HTTPError("u", 403, "Forbidden", {}, io.BytesIO(b'{"message":"No domain for a@b.co"}'))
+    monkeypatch.setattr(emails.urllib.request, "urlopen", refuse)
+    assert emails.send_code("a@b.co", "123456") is False
+    assert "No domain for <address>" in caplog.text and "a@b.co" not in caplog.text and "123456" not in caplog.text

@@ -7,6 +7,7 @@ import logging
 import re
 import secrets
 import time
+import urllib.error
 import urllib.request
 from typing import Optional
 
@@ -112,6 +113,13 @@ def send_code(email: str, code: str) -> bool:
     try:
         with urllib.request.urlopen(req, timeout=10):
             return True
+    except urllib.error.HTTPError as e:
+        try:
+            why = str(json.loads(e.read(2000)).get("message", ""))   # says e.g. that the domain isn't verified
+        except (ValueError, AttributeError, OSError):
+            why = ""
+        log.error("verification email not sent: %s %s", e, why.replace(email, "<address>"))
+        return False
     except Exception as e:  # noqa: BLE001 — signing up must work even when the email service doesn't
         log.error("verification email not sent: %s", e)
         return False

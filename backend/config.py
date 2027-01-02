@@ -65,5 +65,9 @@ EMAIL_RESEND_SEC = 60
 EMAIL_MAX_PER_DAY = 5          # codes per address and per account, so nobody's inbox can be flooded
 
 
+# Shown on /support once set. Leave empty until someone reads that inbox.
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "").strip()
+
+
 def email_on() -> bool:
     return bool(RESEND_API_KEY and EMAIL_FROM)

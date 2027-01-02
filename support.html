@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Support - The Stickmen Hub</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icons/tab-64.png">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/shared/pages.css">
+</head>
+<body>
+<main>
+  <a class="back" href="/">Back to The Stickmen Hub</a>
+  <h1>Support</h1>
+  <p class="lead">Answers to common questions, and how to reach us.</p>
+
+  <section id="contact" hidden>
+    <h2>Contact us</h2>
+    <p>Email <a id="mail"></a>. If you're under 13, ask a parent or guardian to write for you. Never send us your password.</p>
+    <p>Parents and guardians can write to us about their child's account, including to see or delete what we have.</p>
+  </section>
+  <p id="noContact" hidden>We're still setting up our contact address. Please check back soon.</p>
+
+  <h2>I can't sign in</h2>
+  <p>Check your username and password. After several wrong tries, sign-in pauses for a few minutes, then you can try again.</p>
+
+  <h2>My code didn't arrive</h2>
+  <p>Check your spam folder first. Then open the "Verify your email" box to send a new code or fix a typo in your address.</p>
+
+  <h2>My scores are missing</h2>
+  <p>Guest scores stay on the device you played on. Create an account on that device to keep them. Scores can also be missing if you were offline when a game ended.</p>
+
+  <h2>I want to change my name or hide it</h2>
+  <p>You can change your username in your profile. If you don't want it on the leaderboards, turn off showing your name in the profile inside Don't Look Down.</p>
+
+  <h2>I want to delete my account</h2>
+  <p>Open your profile and choose <b>Delete my account</b> at the bottom. It removes everything in your account for good.</p>
+
+  <p>See also: <a href="/privacy">Privacy</a>.</p>
+</main>
+<script>
+fetch('/api/support').then((r) => r.json()).then((d) => {
+  const on = /^[^\s@]+@[^\s@]+$/.test(d.email || '');
+  if (on) { const a = document.getElementById('mail'); a.textContent = d.email; a.href = 'mailto:' + d.email; }
+  document.getElementById(on ? 'contact' : 'noContact').hidden = false;
+}).catch(() => {});
+</script>
+</body>
+</html>

@@ -95,6 +95,7 @@ body{font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:#bfe3f7
 body.guest [data-signed],body:not(.guest) [data-guest]{display:none!important}
 .or{display:flex;align-items:center;gap:10px;margin:14px 0 12px;color:var(--muted);font-weight:700;font-size:13px}.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}
 .guestBtn{background:none;color:var(--accent);border:2px solid var(--accent)}
+.legal{display:flex;justify-content:center;gap:8px}.legal a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--muted);font-weight:700;font-size:13px}
 .guestNote{margin-top:8px;color:var(--muted);font-size:13px;text-align:center}
 @media(max-height:480px){.authCard{padding:10px 22px}.authCard input{margin:3px 0;padding:9px 13px}.authCard .btn{padding:10px;margin-top:6px}.authCard .err{min-height:0}.authCard .err:empty,.or,.guestNote{display:none}}
 #ageRow{border:0;margin:6px 0;padding:0;min-width:0;display:flex;gap:8px}#ageRow[hidden]{display:none}
@@ -238,6 +239,7 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
     <div class="or">or</div>
     <button class="btn guestBtn" id="authGuest"><i class="ti ti-player-play-filled" aria-hidden="true"></i> Play as a guest</button>
     <div class="guestNote">Play now, sign in later. We'll keep your scores on this device.</div>
+    <nav class="legal" aria-label="About"><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
   </div>
 </div>
 
@@ -262,6 +264,8 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
         <button id="tgl"></button>
         <button id="musicBtn"></button>
         <button id="settingsBtn"><i class="ti ti-settings" aria-hidden="true"></i> Settings</button>
+        <hr>
+        <nav class="legal" aria-label="About"><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
         <hr data-signed>
         <button id="logoutBtn" data-signed><i class="ti ti-logout" aria-hidden="true"></i> Log out</button>
       </div>
