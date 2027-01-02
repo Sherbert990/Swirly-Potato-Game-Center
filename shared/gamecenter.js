@@ -1166,7 +1166,7 @@
     function link(href, test) { if (!document.querySelector(test)) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } }
     // Fredoka/Nunito are self-hosted so SDK chrome (store, buttons) never falls back to system fonts.
     link('/assets/fonts/fonts.css', 'link[href*="/assets/fonts/fonts.css"]');
-    link('https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css', 'link[href*="tabler-icons"]');
+    link('/assets/fonts/tabler-icons.css', 'link[href*="tabler-icons"]');
     var st = document.createElement('style'); st.id = 'gc-css'; st.textContent = GC_TOKENS; document.head.appendChild(st);
   }
   // ===== Per-game colours =====

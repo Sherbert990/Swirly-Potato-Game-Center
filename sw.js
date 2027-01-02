@@ -1,6 +1,6 @@
 /* The Stickmen Hub service worker — installable + offline app shell.
  * Bump CACHE on any shell change so old caches purge. */
-const CACHE = 'stickmen-v61';
+const CACHE = 'stickmen-v62';
 const SHELL = [
   '/', '/manifest.webmanifest', '/privacy', '/support', '/shared/pages.css',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/home.js', '/shared/invite.js', '/shared/catalog.json',
@@ -17,6 +17,8 @@ const SHELL = [
   '/design/hub/orbit-dodge-scene.jpg',
   '/assets/icons/icon-192.png', '/assets/icons/icon-512.png', '/assets/icons/tab-64.png',
   '/assets/fonts/fonts.css', '/assets/fonts/fredoka-latin.woff2', '/assets/fonts/nunito-latin.woff2',
+  '/assets/fonts/tabler-icons.css', '/assets/fonts/tabler-icons.woff2',
+  '/assets/fonts/oswald-latin.woff2', '/assets/fonts/space-grotesk-latin.woff2', '/assets/fonts/inter-latin.woff2',
 ];
 
 self.addEventListener('install', (e) => {
