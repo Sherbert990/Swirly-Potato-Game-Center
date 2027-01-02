@@ -205,3 +205,13 @@ class PlayerStatus(Base):
     name_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     name_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)   # looked at and fine: reports don't hide it
     blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)   # can't sign in
+
+
+class PasswordReset(Base):
+    """The latest code for choosing a new password. Gone once it is used."""
+    __tablename__ = "password_resets"
+    __table_args__ = (UTF8,)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False)
+    tries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
