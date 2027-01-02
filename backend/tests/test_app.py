@@ -39,3 +39,15 @@ def test_make_engine_supports_mysql_and_sqlite():
     from backend.db import _make_engine
     assert _make_engine("mysql+pymysql://root@127.0.0.1/db").dialect.name == "mysql"  # lazy; no connect
     assert _make_engine("sqlite://").dialect.name == "sqlite"
+
+
+def test_privacy_and_support_pages(client, monkeypatch):
+    from backend import config
+    for path in ("/privacy", "/support"):
+        r = client.get(path)
+        assert r.status_code == 200 and "The Stickmen Hub" in r.text
+    assert client.get("/shared/pages.css").status_code == 200
+    monkeypatch.setattr(config, "SUPPORT_EMAIL", "")
+    assert client.get("/api/support").json() == {"email": None}
+    monkeypatch.setattr(config, "SUPPORT_EMAIL", "help@example.com")
+    assert client.get("/api/support").json() == {"email": "help@example.com"}

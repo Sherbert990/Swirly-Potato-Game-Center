@@ -159,6 +159,11 @@ def me(user: User = Depends(auth.session_user), db: OrmSession = Depends(get_db)
     return me_payload(db, user)
 
 
+@router.get("/support")
+def support():
+    return {"email": config.SUPPORT_EMAIL or None}
+
+
 @router.get("/signup-options")
 def signup_options():
     return {"email": config.email_on()}

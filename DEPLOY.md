@@ -31,6 +31,10 @@ the code we send. Under 13 it's just a username and password. Older accounts are
 2. In Railway → Variables set `RESEND_API_KEY` and `EMAIL_FROM`
    (`The Stickmen Hub <hello@your-domain>`).
 
+## Contact address
+`/support` shows a contact address once `SUPPORT_EMAIL` is set in Railway → Variables. Set it
+only when the inbox works and someone reads it. Until then the page says it's being set up.
+
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.

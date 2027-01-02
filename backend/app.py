@@ -30,7 +30,7 @@ async def no_cache_for_code(request: Request, call_next):
     (images still cache normally). Prevents stale-JS bugs."""
     resp = await call_next(request)
     p = request.url.path
-    if p == "/" or p.endswith((".js", ".html", ".webmanifest")):
+    if p == "/" or p.endswith((".js", ".css", ".html", ".webmanifest")):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
@@ -78,6 +78,16 @@ async def handle_unexpected(request: Request, exc: Exception):
 @app.get("/")
 def hub():
     return FileResponse(REPO / "index.html")
+
+
+@app.get("/privacy")
+def privacy():
+    return FileResponse(REPO / "privacy.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/support")
+def support():
+    return FileResponse(REPO / "support.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/version.json")
