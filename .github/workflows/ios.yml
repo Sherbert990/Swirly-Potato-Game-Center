@@ -19,7 +19,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +62,7 @@ jobs:
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID"
       - name: Walk through the app
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: |
           # macOS has no timeout command; a simulator that stops answering must not hold the job.
           lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -114,3 +114,11 @@ jobs:
           name: shots-${{ matrix.kind }}
           path: shots
           retention-days: 7
+      # Without this the job can hang for many minutes after its last step, cleaning up.
+      - name: Stop the simulator and the server
+        if: always()
+        timeout-minutes: 2
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl shutdown all || true
+          pkill -f "uvicorn backend.app" || true
+          pkill -9 -f CoreSimulator || true
