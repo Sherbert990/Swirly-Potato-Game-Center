@@ -511,26 +511,32 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.start(t); o.stop(t + dur + 0.03);
   }
-  // A soft breath of air (the arrow leaving), not a burst of static: it fades in and is
-  // filtered down to a low whoosh.
-  function whoosh(dur, gain){
+  // Moving air with no note in it: noise through a band that slides from one pitch to
+  // another, fading in and out. Leo picked these two ("Soft swish") for aim and shoot.
+  let airOut = null;
+  function air(dur, gain, from, to, attack){
     const a = audio(); if (!a) return;
-    const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+    if (!airOut){
+      airOut = a.createBiquadFilter(); airOut.type = 'lowpass'; airOut.frequency.value = 3800; airOut.Q.value = 0.5;
+      airOut.connect(a.destination);
+    }
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate * (dur + 0.02)), a.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
     const s = a.createBufferSource(); s.buffer = buf;
     const t = a.currentTime, f = a.createBiquadFilter(), g = a.createGain();
-    f.type = 'lowpass'; f.Q.value = 0.5;
-    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(250, t + dur);
+    f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.value = 0.0001;   // or the first sample can click
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(sfxBus(a)); s.start(t);
+    s.connect(f); f.connect(g); g.connect(airOut); s.start(t);
   }
   function sfx(kind, val){
     switch(kind){
-      case 'draw':    tone(160, 0.28, 'triangle', 0.035); break;
-      case 'release': whoosh(0.2, 0.10); tone(240, 0.16, 'sine', 0.045, 0, 150); break;
+      case 'draw':    air(0.5, 0.10, 400, 1000, 0.38); break;
+      case 'release': air(0.18, 0.26, 1400, 450, 0.045); break;
       case 'hit':     tone(280 + (val||5)*30, 0.14, 'sine', 0.08); break;
       case 'bull':    tone(523,0.14,'sine',0.07); tone(659,0.16,'sine',0.06,0.08); tone(784,0.24,'sine',0.05,0.16); break;
       case 'miss':    tone(150, 0.22, 'sine', 0.065, 0, 110); break;
