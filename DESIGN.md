@@ -160,6 +160,12 @@ draws everything below from `catalog.json` + `GET /api/home`:
   no guest code: scores wait in localStorage, there are no coins, and each run offers
   "Save this score?". Signing up moves the scores over (`POST /api/claim`: normal caps, no
   coins, 50 runs, 30 days). Signing in to an existing account asks first.
+- **Friend invites** (`shared/invite.js`, `backend/invites.py`): a player's link is
+  `/?invite=<code>`. The page it opens has no guest button, and the code waits on the friend's
+  device for 30 days. The friend gets a starter pack at sign-up. The player gets 500 coins
+  when the friend confirms their email (an address counts once), after the friend's third
+  game if they are under 13 and so have no email, or at sign-up while emails are off. No
+  daily limit. Amounts and pack contents are in `backend/config.py`.
 - **Phone**: its own layout, with the featured game's Play fixed under the thumb.
 - **Background:** `design/hub/background.png`, dimmed in dark mode.
 

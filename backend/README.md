@@ -43,6 +43,7 @@ at a database with data you care about (e.g. staging).
 `POST /api/register · /api/login · /api/logout` · `GET /api/me` · `POST /api/profile`
 `POST /api/score {game,score,coins}` · `GET /api/leaderboard/{personal|global}?game=`
 `POST /api/store/buy {kind,key}` · `POST /api/use {item}`
+`GET /api/invite` · `GET /api/invite/{code}` · `POST /api/invite/news` (friend invites; `register` takes `invite`)
 
 ## Notes / next
 - Auth: bcrypt directly, DB-backed sessions, identity from the session cookie only (IDOR-safe).
