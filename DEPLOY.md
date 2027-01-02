@@ -50,6 +50,10 @@ The `ios` workflow builds it on GitHub's Macs, walks through the games in an iPh
 simulator against a throwaway server, and keeps the pictures ("shots") for 7 days. Pages are
 packed into the app, so a website change reaches it only with a new app version.
 
+To send a build to TestFlight, run the `testflight` workflow by hand from master. The secrets it
+needs are listed at the top of `.github/workflows/testflight.yml`. What the app collects is in
+`app/ios/App/App/PrivacyInfo.xcprivacy`; keep it in step with `privacy.html`.
+
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.
