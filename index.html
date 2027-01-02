@@ -886,7 +886,8 @@ async function boot(){
   }
   if (r.ok) {
     showHub(r.data);
-    if (!r.data.guest) invite.alreadyIn();
+    if (r.data.offline) { toast("You're offline. You can still play, and we'll save your scores."); addEventListener('online', () => location.reload(), { once: true }); }
+    else if (!r.data.guest) invite.alreadyIn();
     return;
   }
   showAuth('login');
