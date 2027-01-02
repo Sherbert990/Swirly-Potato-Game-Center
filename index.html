@@ -22,6 +22,8 @@
 <link href="/assets/fonts/fonts.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
 <style>
+/* No scroll bars: scroll with the wheel, a finger, or by holding the mouse and dragging (shared/gamecenter.js). */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
 :root{--panel:#fffaf0;--ink:#243a5e;--muted:#5a6b86;--line:rgba(190,205,230,.9);--accent:#7d2ae8;--accent2:#1d9e75;--toggbg:#ece4f6;--err:#c0392b;
  --edge:#243a5e;--bw:2px;--paper:#fff8ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .3 0 0 0 0 .4 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");--drop:0 4px 0 #243a5e,0 6px 22px rgba(40,60,110,.18);--pilldrop:0 0 0 2px #fff,0 3px 0 2px #243a5e;
  --hover:rgba(36,58,94,.09);--accentink:#7d2ae8;--coinbg:#fff;--coinedge:#243a5e;--coinink:#94690a;--tagbg:#ffd23f;--tagink:#243a5e;--tagedge:#243a5e;
@@ -155,10 +157,8 @@ h2.pill{--tilt:2deg;transform:rotate(1.5deg);font-size:20px;padding-right:9px}
 h2.pill small{display:grid;place-items:center;min-width:24px;height:24px;border-radius:12px;font-size:13px;color:var(--onink);background:var(--ink)}
 h2.pill small:empty{display:none}
 button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(--accentink);font:800 14px/1 Nunito,sans-serif;cursor:pointer}
-.shelf{display:flex;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 26px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.shelf{display:flex;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 26px;-webkit-overflow-scrolling:touch}
 #hub .shelf{padding:18px 26px 14px;margin:0 -20px}
-.shelf::-webkit-scrollbar{display:none}
-@media(hover:hover){.shelf{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}.shelf::-webkit-scrollbar{display:block;height:8px}.shelf::-webkit-scrollbar-thumb{background:var(--edge);border-radius:4px}}
 .shelf li{flex:1 0 168px;max-width:240px;scroll-snap-align:start;display:flex}
 .tile{position:relative;flex:1;padding:8px;border-radius:16px;color:var(--ink);background:var(--paper);border:var(--bw) solid var(--tileedge);box-shadow:var(--tiledrop)}
 .tile img{display:block;width:100%;height:120px;object-fit:cover;border-radius:11px;border:var(--bw) solid var(--tileedge);background:#101427}
