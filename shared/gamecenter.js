@@ -116,7 +116,7 @@
     if (p === '/api/leaderboard/personal') return ok(personalRows(new URLSearchParams(path.split('?')[1]).get('game')));
     if (p === '/api/score') {
       const run = recordGuestRun(body.game, body.score);
-      if (run.score > 0) askToSave();
+      if (!body.playing) askToSave(run.score);
       return ok({ wallet: await guestUser(), scores: personalRows(run.game), currentId: run.id, unlocked: [] });
     }
     if (p === '/api/profile' && body) {
@@ -216,41 +216,46 @@
     return { ok: true, status: 200, data: { added: 0 }, error: null };
   }
 
-  // "Save this score?" after a guest's run. Sits at the top, clear of the game-over
-  // buttons and touch controls, and leaves by itself. "Not now" keeps it away this visit.
-  let askEl = null, askTimer = null, askSince = 0, asked = false;
-  function hideAsk() { clearTimeout(askTimer); if (askEl) { askEl.remove(); askEl = null; } }
-  function askToSave() {
-    let quiet = false;
-    try { quiet = !!sessionStorage.getItem('gc:guest:quiet'); } catch (e) {}
-    const slug = global.GameCenter.pageGame(), g = ((CATALOG && CATALOG.games) || []).find((x) => x.slug === slug);
-    if (quiet || (asked && g && g.chipsAreModes === false)) return;   // an idle game has no "after a run": ask once
-    asked = true;
-    hideAsk();
+  // "Save this score?" in the middle of the screen after every run a guest finishes. It waits
+  // for an answer, and swallows taps and keys so the game behind it can't react. A game whose
+  // run carries on behind it can pause between gc:askopen and gc:askclose.
+  let askEl = null, askReady = 0;
+  const askEvent = (name) => { try { window.dispatchEvent(new CustomEvent(name)); } catch (e) {} };
+  function hideAsk() { if (askEl) { askEl.remove(); askEl = null; askEvent('gc:askclose'); } }
+  function askToSave(score) {
+    if (askEl) askEl.remove();
     askEl = document.createElement('div');
     askEl.id = 'gc-save';
-    askEl.setAttribute('role', 'status');
-    askEl.style.cssText = 'position:fixed;top:max(10px,env(safe-area-inset-top));left:104px;right:10px;margin:0 auto;max-width:430px;z-index:99998;box-sizing:border-box;' +
-      'display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:11px 14px;border-radius:16px;background:var(--gc-panel);color:var(--gc-ink);border:1px solid var(--gc-line);' +
-      'box-shadow:var(--gc-shadow);font:600 13px/1.35 Nunito,system-ui,sans-serif;text-align:left';
-    const btn = 'min-height:44px;padding:0 14px;border-radius:12px;font:600 14px/1 Fredoka,sans-serif;cursor:pointer;border:1px solid ';
-    askEl.innerHTML = '<div style="flex:1 1 150px"><b style="display:block;font:700 16px/1.2 Fredoka,sans-serif">Save this score?</b>Create an account to keep it and earn coins.</div>' +
-      '<div style="display:flex;gap:8px"><button type="button" data-gc-join style="' + btn + 'var(--gc-accent);background:var(--gc-accent);color:var(--gc-on-accent)">Create account</button>' +
-      '<button type="button" data-quiet style="' + btn + 'var(--gc-line);background:var(--gc-chip);color:var(--gc-ink)">Not now</button></div>';
-    askEl.querySelector('[data-quiet]').onclick = () => { try { sessionStorage.setItem('gc:guest:quiet', '1'); } catch (e) {} hideAsk(); };
-    ['pointerdown', 'touchstart'].forEach((t) => askEl.addEventListener(t, (e) => e.stopPropagation()));   // not a tap on the game
-    if (innerHeight < 480) { askEl.style.margin = '0 0 0 auto'; askEl.style.maxWidth = '236px'; }   // phone on its side: beside the score
+    askEl.style.cssText = 'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(8,10,24,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);touch-action:none';
+    const btn = 'min-height:48px;padding:0 18px;border-radius:14px;font:600 16px/1 Fredoka,sans-serif;cursor:pointer;border:1px solid ';
+    askEl.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="gc-save-h" tabindex="-1" style="width:100%;max-width:360px;box-sizing:border-box;padding:22px;border-radius:22px;outline:none;' +
+      'background:var(--gc-panel);color:var(--gc-ink);border:1px solid var(--gc-line);box-shadow:var(--gc-shadow);font:600 15px/1.45 Nunito,system-ui,sans-serif;text-align:center">' +
+      '<b id="gc-save-h" style="display:block;margin-bottom:4px;font:700 22px/1.2 Fredoka,sans-serif">' + (score > 0 ? 'Save this score?' : 'Save your scores?') + '</b>Create an account to keep ' + (score > 0 ? 'it' : 'them') + ' and earn coins.' +
+      '<div style="display:grid;gap:10px;margin-top:16px"><button type="button" data-gc-join style="' + btn + 'var(--gc-accent);background:var(--gc-accent);color:var(--gc-on-accent)">Create account</button>' +
+      '<button type="button" data-later style="' + btn + 'var(--gc-line);background:var(--gc-chip);color:var(--gc-ink)">Not now</button></div></div>';
+    askReady = Date.now() + 500;                // taps left over from the run itself don't answer it
+    askEl.addEventListener('click', (e) => { if (e.target === askEl || e.target.closest('[data-later]')) hideAsk(); });
+    ['pointerdown', 'mousedown', 'touchstart'].forEach((t) => askEl.addEventListener(t, (e) => e.stopPropagation()));
     document.body.appendChild(askEl);
-    askSince = Date.now();
-    askTimer = setTimeout(hideAsk, 15000);
+    askEl.firstChild.focus({ preventScroll: true });
+    askEvent('gc:askopen');
   }
+  window.addEventListener('click', (e) => {
+    if (askEl && askEl.contains(e.target) && Date.now() < askReady) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  window.addEventListener('keydown', (e) => {   // keyup still reaches the game, so no key stays held
+    if (!askEl) return;
+    e.stopPropagation();
+    const btns = [...askEl.querySelectorAll('button')], at = btns.indexOf(document.activeElement);
+    if (e.key === 'Tab') { e.preventDefault(); btns[(at + 1) % btns.length].focus(); }
+    else if (Date.now() < askReady || at < 0) e.preventDefault();
+    if (e.key === 'Escape' && Date.now() >= askReady) hideAsk();
+  }, true);
   document.addEventListener('click', (e) => {
     const t = e.target.closest ? e.target : null; if (!t) return;
     if (t.closest('[data-gc-join]')) { e.preventDefault(); e.stopPropagation(); goAuth('signup'); }
     else if (isGuest && t.closest('[data-gc-logout]')) { e.preventDefault(); e.stopPropagation(); goAuth('signin'); }
   }, true);
-  // Carrying on (Retry, Menu) closes it; taps left over from the run itself don't.
-  document.addEventListener('click', (e) => { if (askEl && !askEl.contains(e.target) && Date.now() - askSince > 1200) hideAsk(); }, true);
   const joinNote = (text) => '<span style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:6px;border-radius:12px;border:1px solid var(--gc-line);background:var(--gc-chip);color:var(--gc-ink);font-size:14px">' +
     text + ' <button type="button" data-gc-join style="min-height:44px;padding:0 14px;border-radius:12px;border:none;background:var(--gc-accent);color:var(--gc-on-accent);font:600 14px/1 Fredoka,sans-serif;cursor:pointer">Create account</button></span>';
 
@@ -290,6 +295,7 @@
       choose: (on) => visit.set('gc:guest:chosen', on ? '1' : null),
       takeNext,
       runs: guestRuns,
+      ask: (score) => { if (isGuest) askToSave(score || 0); },   // for a run that ends without banking a score
       record: recordGuestRun,                    // straight to the device, for pagehide where nothing async finishes
       claim: claimGuestRuns,                     // (username) after signing up or in
       forget: () => store(RUNS_KEY, null),
@@ -1121,7 +1127,8 @@
         return inflight;
       },
       // board defaults to the game slug; pass one for per-mode boards (e.g. lavender-leap-time).
-      bank: function (score, coins, board) { return request('/api/score', 'POST', { game: board || slug, score: score || 0, coins: coins || 0 }).then((r) => { if (r.ok && r.data && r.data.wallet) emit(r.data.wallet); return r; }); },
+      // playing: the run carries on after this, so a guest isn't asked to save it yet.
+      bank: function (score, coins, board, playing) { return request('/api/score', 'POST', Object.assign({ game: board || slug, score: score || 0, coins: coins || 0 }, isGuest && playing ? { playing: true } : {})).then((r) => { if (r.ok && r.data && r.data.wallet) emit(r.data.wallet); return r; }); },
       use: function (key) { return request('/api/use', 'POST', { item: key }).then((r) => { if (r.ok) emit(r.data); return r; }); },
       buy: function (key, kind) { return request('/api/store/buy', 'POST', { kind: kind || 'item', key: key }).then((r) => { if (r.ok) emit(r.data); return r; }); },
       openStore: function () { return openStore(slug); },

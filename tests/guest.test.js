@@ -42,14 +42,31 @@ test('a guest can play: no coins, scores and level kept on the device', async ()
   assert.match((await GC.buy('item', 'x')).error, /account/);
   assert.equal(calls.filter((c) => c.includes('/api/score')).length, 0);
 });
-test('after a run it offers to save the score; Not now stops it for the visit', async () => {
-  const { GC, $ } = await boot();
+test('every finished run asks to save, in a dialog that waits for an answer', async () => {
+  const { GC, $, window } = await boot();
   await GC.me();
-  await GC.submitScore('echo', 0, 0); assert.equal($('#gc-save'), null);
-  await GC.submitScore('echo', 5, 0); assert.match($('#gc-save').textContent, /Save this score\?.*Create an? ?account/s);
-  $('#gc-save [data-quiet]').click(); assert.equal($('#gc-save'), null);
-  await GC.submitScore('echo', 6, 0); assert.equal($('#gc-save'), null);
+  const wait = () => new Promise((r) => setTimeout(r, 520)), keys = [], events = [];
+  window.addEventListener('keydown', (e) => keys.push(e.key));
+  ['gc:askopen', 'gc:askclose'].forEach((n) => window.addEventListener(n, () => events.push(n)));
+  const press = (key) => window.document.body.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  for (const score of [5, 6]) {
+    await GC.submitScore('echo', score, 0); assert.match($('#gc-save').textContent, /Save this score\?.*Create account/s);
+    $('#gc-save [data-later]').click(); assert.ok($('#gc-save'), 'a tap left over from the run');
+    await wait(); press('Enter'); assert.ok($('#gc-save'));
+    $('#gc-save [data-later]').click(); assert.equal($('#gc-save'), null);
+  }
+  await GC.submitScore('echo', 0, 0); assert.match($('#gc-save').textContent, /Save your scores\?/);
+  await wait(); press('Escape'); assert.equal($('#gc-save'), null);
+  assert.deepEqual([keys.join(), events.join()], ['', 'gc:askopen,gc:askclose,gc:askopen,gc:askclose,gc:askopen,gc:askclose']);
+  press('a'); assert.equal(keys.join(), 'a');
+  await GC.game('echo').bank(3, 0, '', true); assert.equal($('#gc-save'), null, 'the run carries on');
+  assert.equal(GC.guest.runs().length, 4);
   assert.equal($('[data-gc-logout]').textContent, 'Sign in');
+});
+test('a signed-in player is never asked', async () => {
+  const { GC, $ } = await boot({ account: { username: 'Zoe', coins: 0, items: {} } });
+  await GC.me(); await GC.submitScore('echo', 5, 0); GC.guest.ask();
+  assert.equal($('#gc-save'), null);
 });
 test('signing up hands the scores, worn colours and Genesis galaxy to the account', async () => {
   const { GC, window, server } = await boot({ seed: { 'genesis_save__guest': '{"systems":[1]}', 'gc:pref:_guest:echoColor': 'cyan' } });

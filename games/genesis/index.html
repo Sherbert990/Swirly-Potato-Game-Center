@@ -591,7 +591,8 @@ function starSpaceCost(count){ return count<FREE_SYSTEMS ? 0 : (STARSPACE_COST[c
 let WALLET=null;          // last /api/me user  {coins, items, ...}
 let pendingDust=0;        // colony/achievement earnings not yet banked to the wallet
 let dustFlushAt=0;
-let guestBanked=0;        // guests: best score saved on this device this visit
+// guests: best score saved on this device, so only a new living world counts as a new score
+let guestBanked=Math.max(0,...GameCenter.guest.runs().filter(r=>r.game==='genesis').map(r=>r.score));
 function walletCoins(){ return WALLET ? (WALLET.coins||0) : 0; }
 function dustBalance(){ return Math.floor(walletCoins() + pendingDust); }   // optimistic display
 function itemQty(key){ return (WALLET && WALLET.items && WALLET.items[key]) || 0; }
