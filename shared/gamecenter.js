@@ -629,6 +629,8 @@
   & .l-rows .l-rank{width:26px;font:700 17px/1.3 Fredoka,sans-serif;color:#cbd4ea}
   & .l-rows .l-who{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:800;font-size:16px}
   & .l-rows .l-pts{flex:none;font:700 17px/1.3 Fredoka,sans-serif;color:#ffd479}
+  & .l-flag{flex:none;width:44px;height:44px;margin:-8px -8px -8px 0;padding:0;border:none;background:none;color:#aab6d6;font-size:18px} & .l-podium .l-flag{margin:-6px 0}
+  & .l-report{padding:12px 14px;border-radius:13px;background:rgba(255,255,255,.12)} & .l-report[hidden]{display:none} & .l-report .w-seg{margin:8px 8px 0 0}
   & .l-rows .me{background:rgba(94,230,180,.2);border-color:#5ee6b4} & .l-rows .me .l-pts,& .l-you{color:#8ff0cb}
   & .l-you{font-size:13px;font-weight:700}
 
@@ -947,6 +949,7 @@
         '</section>' +
         '<section class="w-card l-list w-scroll">' +
           '<div data-scopes class="w-segs l-scope"></div>' +
+          '<div data-report-box class="l-report" role="group" hidden></div>' +
           '<div data-msg class="w-msg" role="status"></div>' +
           '<ol data-list class="l-rows" start="4"></ol>' +
         '</section>' +
@@ -989,7 +992,7 @@
   async function loadLbList() {
     const board = LB_BOARDS[lbIdx];
     const list = lbEl.querySelector('[data-list]'), podium = lbEl.querySelector('[data-podium]');
-    podium.innerHTML = list.innerHTML = ''; lbMsg('Loading…');
+    podium.innerHTML = list.innerHTML = ''; lbMsg('Loading…'); askReport(null);
     const load = ++lbLoad;
     const r = await GameCenter.leaderboard(board.game, lbScope);
     if (load !== lbLoad) return;   // another board was picked while this one loaded
@@ -1004,13 +1007,32 @@
       const who = '<span class="l-who">' + escapeHtml(lbScope === 'global' ? row.username || 'Player' : row.date ? new Date(row.date).toLocaleDateString() : '') +
         (mine ? ' <span class="l-you">that\'s you</span>' : '') + '</span>';
       const pts = '<span class="l-pts">' + escapeHtml(board.unit(row.score)) + '</span>';
+      const flag = lbScope === 'global' && lbMyName && !mine && row.username && row.username !== 'Player'
+        ? '<button type="button" class="l-flag" data-report="' + escapeHtml(row.username) + '" aria-label="Report ' + escapeHtml(row.username) + '"><i class="ti ti-flag" aria-hidden="true"></i></button>' : '';
       const li = mine ? '<li class="me">' : '<li>';
       return i < 3
-        ? li + (i ? '' : '<i class="ti ti-crown" style="font-size:28px;color:#ffd479"></i>') + who + pts + '<span class="l-bar">' + (i + 1) + '</span></li>'
-        : li + '<span class="l-rank">' + (i + 1) + '</span>' + who + pts + '</li>';
+        ? li + (i ? '' : '<i class="ti ti-crown" style="font-size:28px;color:#ffd479"></i>') + who + pts + flag + '<span class="l-bar">' + (i + 1) + '</span></li>'
+        : li + '<span class="l-rank">' + (i + 1) + '</span>' + who + pts + flag + '</li>';
     });
     podium.innerHTML = html.slice(0, 3).join('');
     list.innerHTML = html.slice(3).join('');
+  }
+  // Reporting a player: pick what's wrong, and it goes to /admin.
+  let reporting = null;
+  function askReport(name) {
+    const box = lbEl.querySelector('[data-report-box]');
+    reporting = name; box.hidden = !name;
+    if (!name) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div>What\u2019s wrong with <b>' + escapeHtml(name) + '</b>?</div>' +
+      lbSeg('Rude name', 'data-why="name"', false) + lbSeg('Cheating', 'data-why="cheating"', false) + lbSeg('Cancel', 'data-why=""', false);
+    box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
+    box.querySelector('button').focus();
+  }
+  async function sendReport(why) {
+    const name = reporting; askReport(null);
+    if (!why || !name) return;
+    const r = await request('/api/report', 'POST', { username: name, reason: why });
+    lbMsg(r.ok ? 'Thanks for telling us. We\u2019ll take a look.' : r.error);
   }
   function closeLb() { if (lbEl) lbEl.style.display = 'none'; }
   function onLbClick(e) {
@@ -1023,6 +1045,10 @@
       return;
     }
     const boardEl = t.closest && t.closest('[data-board]');
+    const flagEl = t.closest && t.closest('[data-report]');
+    if (flagEl) { askReport(flagEl.getAttribute('data-report')); return; }
+    const whyEl = t.closest && t.closest('[data-why]');
+    if (whyEl) { sendReport(whyEl.getAttribute('data-why')); return; }
     if (boardEl) { selectLbBoard(+boardEl.getAttribute('data-board')); renderLb(); loadLbList(); return; }
     const scopeEl = t.closest && t.closest('[data-scope]');
     if (scopeEl) { lbScope = scopeEl.getAttribute('data-scope'); renderLb(); loadLbList(); return; }

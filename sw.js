@@ -1,6 +1,6 @@
 /* The Stickmen Hub service worker — installable + offline app shell.
  * Bump CACHE on any shell change so old caches purge. */
-const CACHE = 'stickmen-v60';
+const CACHE = 'stickmen-v61';
 const SHELL = [
   '/', '/manifest.webmanifest', '/privacy', '/support', '/shared/pages.css',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/home.js', '/shared/invite.js', '/shared/catalog.json',

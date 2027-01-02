@@ -16,6 +16,7 @@ from sqlalchemy.exc import OperationalError
 
 from .routes.auth_routes import router as auth_router
 from .routes.game_routes import router as game_router
+from .routes.moderation_routes import router as moderation_router
 from .routes.invite_routes import router as invite_router
 
 REPO = Path(__file__).resolve().parent.parent
@@ -59,6 +60,7 @@ def _init_db():
 # --- API first ---
 app.include_router(auth_router)
 app.include_router(game_router)
+app.include_router(moderation_router)
 app.include_router(invite_router)
 
 
@@ -88,6 +90,11 @@ def privacy():
 @app.get("/support")
 def support():
     return FileResponse(REPO / "support.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/admin")
+def admin():
+    return FileResponse(REPO / "admin.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/version.json")
