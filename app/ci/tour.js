@@ -4,7 +4,9 @@
   const wait = (s) => new Promise((r) => setTimeout(r, s * 1000)), step = +(sessionStorage.getItem('tour') || 0);
   const go = (n, url) => { sessionStorage.setItem('tour', n); location.href = url; };
   const GAMES = ['echo/index.html', 'lavender-leap/index.html', 'dont-look-down/dont_look_down.html', 'archery-range/index.html', 'fencing-riposte/index.html', 'genesis/index.html', 'orbit-dodge/index.html'];
-  await wait(12);
+  await wait(step ? 7 : 12);
+  const play = document.querySelector('.gcs-play');
+  if (play) { play.click(); await wait(8); }     // and a look at the game itself
   if (step === 0) {
     const r = await GameCenter.register({ username: 'Tour', password: 'tour-pass' });
     const s = await GameCenter.submitScore('echo', 7, 3);
