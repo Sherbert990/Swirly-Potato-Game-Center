@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session as OrmSession
 from ..db import get_db
 from ..models import (User, Game, Score, Avatar, StoreItem, UserAvatar, UserItem,
                       Achievement, UserAchievement, GamePlay)
-from .. import auth, config
+from .. import auth, config, invites
 from ..seed import SCORE_CAPS
 from ._common import public_user, get_game_or_404, level_for
 
@@ -129,6 +129,7 @@ def submit_score(body: ScoreBody, user: User = Depends(auth.current_user), db: O
     user.coins += coins  # wallet credited server-side, never trusted from the client
     db.commit()
     _record_play(db, user.id, game.id, now)
+    invites.friend_played(db, user.id)
     db.refresh(user)
     row_id = row.id   # read now: the prune below may delete this very row
 

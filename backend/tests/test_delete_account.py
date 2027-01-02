@@ -15,7 +15,7 @@ def player_tables():
 
 
 def rows(db, uid):
-    return {t.name: len(db.execute(t.select().where(c == uid)).fetchall()) for t, c in player_tables()}
+    return {f"{t.name}.{c.name}": len(db.execute(t.select().where(c == uid)).fetchall()) for t, c in player_tables()}
 
 
 def fill(client, db, name):
@@ -31,6 +31,12 @@ def fill(client, db, name):
                        due_at=datetime.datetime(2020, 1, 1), verified_at=datetime.datetime(2020, 1, 1)))
     if not db.query(m.UserAchievement).filter_by(user_id=u.id).first():
         db.add(m.UserAchievement(user_id=u.id, achievement_key=db.query(m.Achievement).first().key))
+    friend = m.User(username=name + "Pal", username_key=name.lower() + "pal", password_hash="x")
+    db.add(friend)
+    db.flush()
+    now = datetime.datetime(2020, 1, 1)
+    db.add_all([m.InviteCode(user_id=u.id, code=name.lower()), m.Invite(friend_id=u.id, inviter_id=friend.id, created_at=now),
+                m.Invite(friend_id=friend.id, inviter_id=u.id, created_at=now)])
     db.commit()
     got = rows(db, u.id)
     assert all(got.values()), f"a table with player data isn't covered by this test: {got}"

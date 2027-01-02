@@ -59,6 +59,24 @@ body{font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:#bfe3f7
 .btn{width:100%;border:none;cursor:pointer;color:#fff;background:var(--accent);font-family:Fredoka;font-weight:600;font-size:17px;border-radius:13px;padding:13px;margin-top:10px}
 .linkbtn{display:block;width:100%;text-align:center;background:none;border:none;color:var(--muted);font-weight:700;font-size:13px;cursor:pointer;margin-top:12px}
 .err{color:var(--err);font-weight:700;font-size:13px;min-height:18px;text-align:center;margin-top:6px}
+/* ---- friend invites (shared/invite.js) ---- */
+.invited{background:var(--tagbg);color:var(--tagink);border:1px solid var(--tagedge);border-radius:13px;padding:10px 12px;margin-bottom:12px;font-weight:700;font-size:14px;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.inviteCard{display:flex;align-items:center;gap:16px;padding:14px 18px}
+.inviteCard>i{flex:none;font-size:34px;color:var(--accentink)}
+#hub .inviteCard h3{font-size:18px;line-height:1.2;margin-bottom:3px}
+.inviteCard p{font-size:14px;line-height:1.35;color:var(--muted)}
+.inviteCard .again{flex:none;margin:0}
+@media(max-width:640px){.inviteCard{flex-wrap:wrap;gap:10px 12px}.inviteCard>i{font-size:28px}.inviteCard .again{width:100%}}
+body.invitedHere :is(.or,.guestBtn,.guestNote){display:none}
+.invText{margin:0 0 12px;font-size:15px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.invText b{color:var(--ink)}
+#inviteLink{width:100%;font:700 15px Nunito,sans-serif;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--toggbg);color:var(--ink)}
+.pack{list-style:none;margin:0 0 6px;padding:0}
+.pack li{display:flex;align-items:center;gap:11px;padding:9px 4px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.pack li i{font-size:20px;color:var(--accentink)}
+.pack .go{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:none;border-radius:12px;background:var(--accent);color:#fff;font:600 15px/1 Fredoka,sans-serif;text-decoration:none;cursor:pointer}
+.pack .go:disabled{background:var(--toggbg);color:var(--ink)}
+.pack small{display:block;font-size:12px;color:var(--muted)}
 /* ---- home screen: storybook paper in light, neon glass in dark (same layout) ---- */
 .ff{font-family:Fredoka,sans-serif;font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -221,6 +239,7 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
 <div id="authScreen" class="authWrap hidden">
   <div class="authCard">
     <div class="brand"><i class="ti ti-mushroom" aria-hidden="true"></i> The Stickmen Hub</div>
+    <div class="invited hidden" id="invited" role="status"></div>
     <div class="authSub" id="authSub">Sign in to play</div>
     <input id="authUser" placeholder="Username" autocomplete="username" maxlength="32">
     <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
@@ -257,7 +276,7 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
         <button id="menuSignin" data-guest><i class="ti ti-login" aria-hidden="true"></i> Sign in</button>
         <button id="profileBtn" data-signed><i class="ti ti-user-circle" aria-hidden="true"></i> Profile</button>
         <button id="achBtn"><i class="ti ti-medal" aria-hidden="true"></i> Achievements</button>
-        <button id="shareBtn"><i class="ti ti-share" aria-hidden="true"></i> Share</button>
+        <button id="shareBtn"><i class="ti ti-gift" aria-hidden="true"></i> Invite friends</button>
         <hr>
         <button id="tgl"></button>
         <button id="musicBtn"></button>
@@ -281,6 +300,11 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
       <section class="sheet" id="recent" aria-busy="true"><span class="wait" style="height:88px"></span></section>
       <section class="level sheet" id="level" aria-label="Your level" aria-busy="true"><span class="wait grow" style="height:60px"></span></section>
     </div>
+    <section class="inviteCard sheet" aria-labelledby="inviteHd">
+      <i class="ti ti-gift" aria-hidden="true"></i>
+      <div class="grow"><h3 class="ff" id="inviteHd">Invite a friend, get 500 coins</h3><p>They get a starter pack when they sign up.</p></div>
+      <button class="again ff" id="inviteBtn">Invite</button>
+    </section>
   </main>
   <div id="verBadge" title="App version">v…</div>
   <div class="thumb" id="thumbBar" hidden></div>
@@ -334,10 +358,18 @@ button.pill{--tilt:-1.5deg;transform:rotate(-1.5deg);min-height:44px;color:var(-
   </div>
 </div>
 
+<div id="inviteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="inviteTitle">
+  <div class="modalCard">
+    <div class="modalHead"><span id="inviteTitle"></span><button class="nav" id="inviteClose" aria-label="Close"><i class="ti ti-x"></i></button></div>
+    <div id="inviteBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="/shared/gamecenter.js"></script>
 <script src="/shared/home.js"></script>
+<script src="/shared/invite.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 // ---- theme (UI pref; localStorage is fine for a non-account setting) ----
@@ -455,6 +487,9 @@ let starter = STARTERS[0].key;
   });
 })();
 
+// ---- friend invites ----
+const invite = HubInvite({ toast, signUp: () => showAuth('signup') });
+
 // ---- auth mode ----
 let mode = 'login';
 function setMode(m){
@@ -466,6 +501,7 @@ function setMode(m){
   $('signupOnly').classList.toggle('hidden', m!=='signup');
   $('authPass').autocomplete = m==='signup' ? 'new-password' : 'current-password';
   $('authErr').textContent = '';
+  invite.note(m === 'signup');
   if (m==='signup') GameCenter.signupOptions().then(r => { $('ageRow').hidden = !(r.ok && r.data.email); askEmail(); });
 }
 // From 13 up we ask for an email. The server decides the same way, and nobody keeps the answer.
@@ -484,9 +520,10 @@ async function doAuth(){
   const email = $('emailRow').hidden ? undefined : $('authEmail').value.trim();
   if (mode==='signup' && email === ''){ $('authErr').textContent='Enter your email.'; return; }
   const r = mode==='signup'
-    ? await GameCenter.register({username, password, avatar: starter, over13: old, email})
+    ? await GameCenter.register({username, password, avatar: starter, over13: old, email, invite: invite.pending() || undefined})
     : await GameCenter.login({username, password});
   if (!r.ok){ $('authErr').textContent = r.error || 'Something went wrong.'; return; }
+  invite.forget();   // used, or they already had an account
   let note = '';
   if (mode === 'signup'){                       // everything played as a guest on this device is theirs
     const c = await GameCenter.guest.claim(r.data.username);
@@ -495,9 +532,10 @@ async function doAuth(){
   $('authPass').value = '';
   if (r.data.email && r.data.email.locked) { boot(); return; }
   const next = GameCenter.guest.runs().length ? null : GameCenter.guest.takeNext();   // stay to ask about scores left here
-  if (next) { location.href = next; return; }
+  if (next && !r.data.starterPack) { location.href = next; return; }
   showHub(r.data);
   if (note) toast(note);
+  if (r.data.starterPack) invite.welcome(r.data.starterPack, next ? Object.assign(() => { location.href = next; }, { label: 'Go to your game' }) : null);
 }
 $('authSubmit').onclick = doAuth;
 $('authPass').addEventListener('keydown', e => { if(e.key==='Enter') doAuth(); });
@@ -516,6 +554,7 @@ function showHub(user){
   if (user.guest) return;
   fetchPfp();   // show the custom profile picture in the header chip, if one is set
   offerGuestRuns(user);
+  invite.news();
   if (user.dailyBonus) toast(`+${user.dailyBonus} coins · ${user.streak}-day streak!`);
 }
 // ---- verify the email given at sign-up: a banner until it's done, and after the last day nothing else first ----
@@ -602,11 +641,7 @@ function offerGuestRuns(user){
   };
   $('claimNo').onclick = () => { GameCenter.guest.forget(); $('claimModal').classList.add('hidden'); };
 }
-$('shareBtn').onclick = async () => {
-  const url = location.origin;
-  if (navigator.share) { try { await navigator.share({ title: 'The Stickmen Hub', text: 'Come play stickman games with me!', url }); } catch (e) {} }
-  else { try { await navigator.clipboard.writeText(url); toast('Link copied!'); } catch (e) { toast(url); } }
-};
+$('shareBtn').onclick = $('inviteBtn').onclick = () => invite.open();
 $('achBtn').onclick = async () => {
   $('achList').textContent = 'Loading…';
   $('achModal').classList.remove('hidden');
@@ -779,13 +814,18 @@ async function boot(){
   if (r.ok && r.data.guest) {
     document.body.classList.add('guest');
     if (authFromLink()) return;
+    if (invite.pending()) { GameCenter.guest.choose(false); showAuth('signup'); return; }   // a friend sent them: sign up, no guest play
     if (!GameCenter.guest.chosen()) { showAuth('login'); return; }   // sign-in page first, guest button on it
   }
   if (r.ok && r.data.email && r.data.email.locked) {
     $('authScreen').classList.add('hidden'); $('hub').classList.add('hidden');
     setVerify(r.data.email); openVerify(); return;
   }
-  if (r.ok) { showHub(r.data); return; }
+  if (r.ok) {
+    showHub(r.data);
+    if (!r.data.guest) invite.alreadyIn();
+    return;
+  }
   showAuth('login');
   if (r.status === 0 || r.status >= 500) {        // we couldn't ask who this is
     $('authErr').textContent = "Can't reach the hub right now. Check your connection.";
