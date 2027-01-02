@@ -35,6 +35,11 @@ the code we send. Under 13 it's just a username and password. Older accounts are
 `/support` shows a contact address once `SUPPORT_EMAIL` is set in Railway → Variables. Set it
 only when the inbox works and someone reads it. Until then the page says it's being set up.
 
+## Player reports
+Set `ADMIN_KEY` in Railway → Variables to a long random key (16 characters or more), then open
+`/admin` and type it in. There you can clear a report, hide a name or block a player. Until it's
+set the page is off, but a name that 3 players report is still hidden.
+
 ## Notes
 - After the first successful deploy you can unset `AUTO_INIT_DB` (tables exist).
   Once Alembic migrations land, drop it entirely and run migrations on release.

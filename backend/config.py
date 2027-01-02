@@ -69,6 +69,12 @@ EMAIL_MAX_PER_DAY = 5          # codes per address and per account, so nobody's 
 SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "").strip()
 
 
+# Reports about players. /admin stays off until ADMIN_KEY (16 characters or more) is set.
+ADMIN_KEY = os.getenv("ADMIN_KEY", "").strip()
+REPORTS_TO_HIDE = 3           # this many players reporting a name hides it until someone looks
+REPORTS_PER_DAY = 20          # per player
+
+
 def email_on() -> bool:
     return bool(RESEND_API_KEY and EMAIL_FROM)
 
