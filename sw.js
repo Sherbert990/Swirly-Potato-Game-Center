@@ -2,7 +2,7 @@
  * Bump CACHE on any shell change so old caches purge. */
 const CACHE = 'stickmen-v66';
 const SHELL = [
-  '/', '/manifest.webmanifest', '/privacy', '/support', '/shared/pages.css',
+  '/', '/manifest.webmanifest', '/privacy', '/support', '/moved', '/shared/pages.css',
   '/shared/gamecenter.js', '/shared/crisp.js', '/shared/startscreen.js', '/shared/home.js', '/shared/invite.js', '/shared/catalog.json',
   '/games/lavender-leap/index.html', '/games/lavender-leap/game.js?v=47', '/games/lavender-leap/styles.css',
   '/games/dont-look-down/dont_look_down.html',

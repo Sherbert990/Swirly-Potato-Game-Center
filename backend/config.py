@@ -45,6 +45,12 @@ APP_MIN_VERSION = os.getenv("APP_MIN_VERSION", "").strip() or "0"   # older apps
 APP_STORE_URL = os.getenv("APP_STORE_URL", "").strip()
 SESSION_DAYS = 30
 
+# A new address for the website. While MOVED_TO is set (https://new.example.com), pages asked
+# for on the OLD_HOSTS send players there with what they saved (moving.html). /api and files
+# still answer on the old address, for pages that were already open. Empty: nothing moves.
+MOVED_TO = os.getenv("MOVED_TO", "").strip().rstrip("/")
+OLD_HOSTS = ("swirly-potato.charlottexue.com", "swirly-potato.up.railway.app")
+
 # Anti-cheat sanity caps (D3 / T5). Server is the source of truth for the wallet.
 MAX_COINS_PER_SUBMIT = 1000   # clamp coins credited per score submission
 MAX_SCORE = 1_000_000         # fallback cap; per-board caps come from the catalog (SCORE_CAPS)

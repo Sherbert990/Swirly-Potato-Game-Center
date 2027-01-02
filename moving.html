@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>The Stickmen Hub has moved</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef4fb;color:#243a5e;font:700 18px/1.5 system-ui,sans-serif;text-align:center}a{color:#7d2ae8}</style>
+</head>
+<body>
+<!-- Every page of the old address, while MOVED_TO is set (backend/app.py). Saved things can't
+     follow a plain redirect, so this hands them to /moved on the new address in the part of the
+     link after #, which never goes to a server. Nothing is deleted here. -->
+<p>The Stickmen Hub has a new address.<br><a href="__TO__/">Go to __TO__</a></p>
+<script>
+(function () {
+  var to = '__TO__', keep = {};
+  // The session and what belongs to it stay behind: players sign in again on the new address.
+  var skip = ['gc:me', 'gc:home', 'gc:token', 'gc:moved'];
+  try { Object.keys(localStorage).forEach(function (k) { if (skip.indexOf(k) < 0) keep[k] = localStorage.getItem(k); }); } catch (e) {}
+  function pack(things) {
+    var bytes = new TextEncoder().encode(JSON.stringify({ to: location.pathname + location.search + location.hash, keep: things })), s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return encodeURIComponent(btoa(s));
+  }
+  var data = pack(keep);
+  if (data.length > 1000000) data = pack({ 'gc:guest:runs': keep['gc:guest:runs'] });   // too long for a link: the scores matter most
+  location.replace(to + '/moved#' + data);
+})();
+</script>
+</body>
+</html>

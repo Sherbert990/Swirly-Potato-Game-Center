@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
@@ -39,6 +39,16 @@ async def no_cache_for_code(request: Request, call_next):
     if p == "/" or p.endswith((".js", ".css", ".html", ".webmanifest")):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
+
+
+@app.middleware("http")
+async def old_address(request: Request, call_next):
+    p = request.url.path
+    page = p in ("/", "/privacy", "/support", "/admin") or (p.startswith("/games/") and p.endswith((".html", "/")))
+    if config.MOVED_TO and page and request.method == "GET" and request.url.hostname in config.OLD_HOSTS:
+        html = (REPO / "moving.html").read_text(encoding="utf-8").replace("__TO__", config.MOVED_TO)
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+    return await call_next(request)
 
 
 @app.on_event("startup")
@@ -106,6 +116,11 @@ def support():
 @app.get("/admin")
 def admin():
     return FileResponse(REPO / "admin.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/moved")
+def moved():
+    return FileResponse(REPO / "moved.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/version.json")
